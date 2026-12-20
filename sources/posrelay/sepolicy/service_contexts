@@ -1,0 +1,3 @@
+# posrelay registers no binder service: nothing to add to plat_service_contexts.
+# (sepol/compat_service_contexts with the com.pos.service.* entries stays as it is; it is only
+#  needed if com.pos.service itself is ever installed, which conflicts with posrelay anyway.)

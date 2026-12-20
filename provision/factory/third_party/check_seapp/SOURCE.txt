@@ -1,0 +1,9 @@
+check_seapp.c: unmodified copy of AOSP system/sepolicy/tools/check_seapp.c (Apache-2.0)
+  url:     https://android.googlesource.com/platform/system/sepolicy/+/refs/heads/android15-qpr2-release/tools/check_seapp.c
+  fetched: 2026-12-19 (gitiles ?format=TEXT)
+  sha256:  9afc03bbff89112c6fbdda579e13ddbe343eff5d1d7bd524ae7e7b2a160cb99f
+Built by lib/verify_policy.sh into its --out directory on every run:
+  gcc -O2 -DPCRE2_CODE_UNIT_WIDTH=8 -DLINK_SEPOL_STATIC -I<selinux>/include check_seapp.c -l:libsepol.a -lpcre2-8
+(needs gcc, pcre2 and the static libsepol 3.8.1 built by setup/build_selinux.sh). With -p POLICY it checks
+every seapp selector/type/domain against the compiled policy. It does NOT check libselinux's runtime
+rules (name= needs a specific seinfo, duplicates), so verify_policy.sh emulates those separately.

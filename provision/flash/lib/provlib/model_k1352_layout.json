@@ -1,0 +1,266 @@
+{
+ "model": "Kozen K1352 (Clip Total 3), eMMC, 512-byte sectors",
+ "source": "June 2026 reference GPT (names/offsets/sizes only, no GUIDs)",
+ "partitions": [
+  {
+   "name": "misc",
+   "start": 32768,
+   "size": 524288
+  },
+  {
+   "name": "para",
+   "start": 557056,
+   "size": 524288
+  },
+  {
+   "name": "expdb",
+   "start": 1081344,
+   "size": 134217728
+  },
+  {
+   "name": "frp",
+   "start": 135299072,
+   "size": 1048576
+  },
+  {
+   "name": "vbmeta_a",
+   "start": 136347648,
+   "size": 8388608
+  },
+  {
+   "name": "vbmeta_system_a",
+   "start": 144736256,
+   "size": 8388608
+  },
+  {
+   "name": "vbmeta_vendor_a",
+   "start": 153124864,
+   "size": 8388608
+  },
+  {
+   "name": "vbmeta_b",
+   "start": 161513472,
+   "size": 8388608
+  },
+  {
+   "name": "vbmeta_system_b",
+   "start": 169902080,
+   "size": 8388608
+  },
+  {
+   "name": "vbmeta_vendor_b",
+   "start": 178290688,
+   "size": 8388608
+  },
+  {
+   "name": "md_udc",
+   "start": 186679296,
+   "size": 23699456
+  },
+  {
+   "name": "metadata",
+   "start": 210378752,
+   "size": 67108864
+  },
+  {
+   "name": "nvcfg",
+   "start": 277487616,
+   "size": 33554432
+  },
+  {
+   "name": "nvdata",
+   "start": 311042048,
+   "size": 67108864
+  },
+  {
+   "name": "protect1",
+   "start": 378150912,
+   "size": 8388608
+  },
+  {
+   "name": "protect2",
+   "start": 386539520,
+   "size": 16113664
+  },
+  {
+   "name": "seccfg",
+   "start": 402653184,
+   "size": 8388608
+  },
+  {
+   "name": "md1img_a",
+   "start": 411041792,
+   "size": 134217728
+  },
+  {
+   "name": "spmfw_a",
+   "start": 545259520,
+   "size": 1048576
+  },
+  {
+   "name": "scp_a",
+   "start": 546308096,
+   "size": 12582912
+  },
+  {
+   "name": "sspm_a",
+   "start": 558891008,
+   "size": 2097152
+  },
+  {
+   "name": "gz_a",
+   "start": 560988160,
+   "size": 33554432
+  },
+  {
+   "name": "lk_a",
+   "start": 594542592,
+   "size": 2097152
+  },
+  {
+   "name": "boot_a",
+   "start": 596639744,
+   "size": 67108864
+  },
+  {
+   "name": "vendor_boot_a",
+   "start": 663748608,
+   "size": 67108864
+  },
+  {
+   "name": "init_boot_a",
+   "start": 730857472,
+   "size": 8388608
+  },
+  {
+   "name": "dtbo_a",
+   "start": 739246080,
+   "size": 8388608
+  },
+  {
+   "name": "tee_a",
+   "start": 747634688,
+   "size": 5242880
+  },
+  {
+   "name": "logo_a",
+   "start": 752877568,
+   "size": 10485760
+  },
+  {
+   "name": "sec1",
+   "start": 763363328,
+   "size": 2097152
+  },
+  {
+   "name": "proinfo",
+   "start": 765460480,
+   "size": 3145728
+  },
+  {
+   "name": "boot_para",
+   "start": 768606208,
+   "size": 27262976
+  },
+  {
+   "name": "nvram",
+   "start": 795869184,
+   "size": 68157440
+  },
+  {
+   "name": "md1img_b",
+   "start": 864026624,
+   "size": 134217728
+  },
+  {
+   "name": "spmfw_b",
+   "start": 998244352,
+   "size": 1048576
+  },
+  {
+   "name": "scp_b",
+   "start": 999292928,
+   "size": 12582912
+  },
+  {
+   "name": "sspm_b",
+   "start": 1011875840,
+   "size": 2097152
+  },
+  {
+   "name": "gz_b",
+   "start": 1013972992,
+   "size": 33554432
+  },
+  {
+   "name": "lk_b",
+   "start": 1047527424,
+   "size": 2097152
+  },
+  {
+   "name": "boot_b",
+   "start": 1049624576,
+   "size": 67108864
+  },
+  {
+   "name": "vendor_boot_b",
+   "start": 1116733440,
+   "size": 67108864
+  },
+  {
+   "name": "init_boot_b",
+   "start": 1183842304,
+   "size": 8388608
+  },
+  {
+   "name": "dtbo_b",
+   "start": 1192230912,
+   "size": 8388608
+  },
+  {
+   "name": "tee_b",
+   "start": 1200619520,
+   "size": 5242880
+  },
+  {
+   "name": "logo_b",
+   "start": 1205862400,
+   "size": 10485760
+  },
+  {
+   "name": "super",
+   "start": 1216348160,
+   "size": 9663676416
+  },
+  {
+   "name": "xapex",
+   "start": 10880024576,
+   "size": 314572800
+  },
+  {
+   "name": "logo_ext",
+   "start": 11194597376,
+   "size": 25165824
+  },
+  {
+   "name": "userdata",
+   "start": 11219763200,
+   "size": 51280576512
+  },
+  {
+   "name": "mrdump",
+   "start": 62500339712,
+   "size": 16777216
+  },
+  {
+   "name": "otp",
+   "start": 62517116928,
+   "size": 45088768
+  },
+  {
+   "name": "flashinfo",
+   "start": 62562205696,
+   "size": 16777216
+  }
+ ]
+}

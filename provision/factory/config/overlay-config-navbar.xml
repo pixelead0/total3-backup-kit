@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  /system/product/overlay/config/config.xml  (= /product/overlay/config/config.xml on the GSI)
+  Installed by provision/factory/build_artifacts.sh ONLY with --ui-workarounds (0644 root:root system_file).
+  Superseded by the RenderEngine fix (debug.renderengine.backend=skiaglthreaded); kept as an opt-in stopgap.
+
+  Interim mitigation (2026-12-18): on this vendor the GSI's SurfaceFlinger crashes (SIGSEGV in
+  ScreenCaptureOutput under renderScreenImpl) on screen captures. The most frequent trigger is
+  SystemUI's gesture-navigation region sampling, so the UI restarted every 1-2 min. 3-button
+  navigation removes that trigger (verified live: navigation_mode=0, crashes stopped).
+
+  AOSP 15 QPR2 OverlayConfigParser reads <partition>/overlay/config/config.xml. mutable="false"
+  makes OverlayManagerService re-apply this state on EVERY boot (mustReinitializeOverlay reinitialises
+  an immutable overlay whenever its configured enabled state differs), so it holds on a fresh and on
+  an existing /data, and nothing at runtime (init exec, SELinux) is needed. Side effect: Settings ->
+  System navigation cannot switch modes while this file is present. Remove it once the SurfaceFlinger
+  crash is fixed. Immutable entries must precede mutable ones (there are none here).
+-->
+<config>
+    <overlay package="com.android.internal.systemui.navbar.threebutton" mutable="false" enabled="true" />
+    <overlay package="com.android.internal.systemui.navbar.gestural" mutable="false" enabled="false" />
+</config>

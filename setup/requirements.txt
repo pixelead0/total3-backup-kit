@@ -1,0 +1,7 @@
+# Python packages for the kit's patched mtkclient, pinned to the versions that ran every proven
+# session on the lab box (Arch, 2026-12). mtkclient's GUI (PySide6), FUSE mount (fusepy) and
+# emulation tools (capstone/keystone/unicorn) are not needed for the kit's commands.
+pyusb==1.3.1
+pyserial==3.5
+pycryptodomex==3.23.0
+colorama==0.4.6

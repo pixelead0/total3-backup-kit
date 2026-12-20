@@ -1,0 +1,5 @@
+# posrelay / POS floor additions for /system/etc/selinux/plat_file_contexts
+# (append after sepol/compat_file_contexts; exact paths win over the generic regexes)
+/system/bin/posrelay        u:object_r:posrelay_exec:s0
+/dev/socket/posrelay        u:object_r:posrelay_socket:s0
+/dev/xcspilcm               u:object_r:sublcm_device:s0

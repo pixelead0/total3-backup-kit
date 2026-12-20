@@ -1,0 +1,83 @@
+;; =============================================================================
+;; lab_debug.cil -- LAB PROFILE ONLY. Appended by provision/factory/build_artifacts.sh --profile lab
+;; to the end of /system/etc/selinux/mapping/202404.compat.cil. The clean profile never contains it.
+;;
+;; Purpose: on the official AOSP 15 *user* GSI (BP1A.250405.005.C1), make `adb root` and
+;; /system/xbin/su work without Magisk, by restoring the userdebug_or_eng() rules of
+;; system/sepolicy (android15-qpr2-release) that `adb root` and `su` depend on:
+;;   private/su.te   : typeattribute su coredomain; domain_auto_trans(shell, su_exec, su);
+;;                     permissive su; typeattribute su mlstrustedsubject; net_domain(su)
+;;   private/adbd.te : allow adbd su:process dyntransition   (setcurrent is already granted on user
+;;                     builds for adbd_tradeinmode)
+;; Already present in the user plat_sepolicy.cil, so NOT repeated here: (type su) in attribute
+;; "domain" (hence role r), (type su_exec) in file_type/exec_type/system_file_type, the 41
+;; "dontaudit su ..." rules, and "allow adbd self:process setcurrent".
+;; After setcon(u:r:su:s0) adbd runs in the permissive su domain; the enforcing domains it talks to need
+;; the target-side rules at the end of this file.
+;; NOT restored (not needed for adb root / su): domain_auto_trans(dumpstate, su_exec, su),
+;; su -> dumpstate/incident/odrefresh/perfetto auto-transitions, app_domain(su), the hal_*_client
+;; attributes, virtualizationservice_use(su), vndbinder_use(su).
+;;
+;; SECURITY: anyone with adb access to a lab image gets full root (and can run setenforce 0 from the
+;; permissive su domain). Never use lab images in production.
+;; =============================================================================
+(typeattributeset coredomain (su))
+(typeattributeset mlstrustedsubject (su))
+(typeattributeset netdomain (su))
+(typepermissive su)
+
+;; domain_auto_trans(shell, su_exec, su)  ==  domain_trans + type_transition
+(allow shell su_exec (file (read getattr map execute open)))
+(allow shell su (process (transition)))
+(allow su su_exec (file (read getattr map execute open entrypoint)))
+(allow su shell (process (sigchld)))
+(dontaudit shell su (process (noatsecure)))
+(allow shell su (process (siginh rlimitinh)))
+(typetransition shell su_exec process su)
+
+;; adbd -> su on `adb root` (adbd: selinux_android_setcon("u:r:su:s0"), --root_seclabel in init.usb.rc)
+(allow adbd su (process (dyntransition)))
+
+;; ---- enforcing TARGET domains toward su objects (2026-12-19) ------------------------------
+;; Without these, binder calls from the root shell (u:r:su:s0) that pass fds or need the target to touch
+;; su objects fail (`pm list packages`: FAILED_TRANSACTION, `content query`: DeadObjectException),
+;; because system_server, radio, ... stay enforcing. Every userdebug_or_eng() rule of
+;; system/sepolicy android15-qpr2-release whose TARGET is su (extracted from public/ + private/ *.te):
+;; private/domain.te
+(allow domain su (fd (use)))
+(allow domain su (unix_stream_socket (connectto getattr getopt read write shutdown)))
+(allow domain su (unix_dgram_socket (sendto)))
+(typeattribute lab_domain_except_init)
+(typeattributeset lab_domain_except_init (and (domain) (not (init))))
+(allow lab_domain_except_init su (binder (call transfer)))
+(allow domain su (fifo_file (write getattr)))
+(allow domain su (process (sigchld)))
+(allow domain su (key (search)))
+;; private/audioserver.te, private/cameraserver.te
+(allow audioserver su (fd (use)))
+(allow audioserver su (fifo_file (read write)))
+(allow audioserver su (unix_stream_socket (read write)))
+(allow cameraserver su (fd (use)))
+(allow cameraserver su (fifo_file (read write)))
+(allow cameraserver su (unix_stream_socket (read write)))
+;; private/dumpstate.te
+(allow dumpstate su (process (signal sigkill)))
+;; private/gsid.te: allow gsid { shell su }:fifo_file r_file_perms  (su part)
+(allow gsid su (fifo_file (getattr open read ioctl lock map watch watch_reads)))
+;; private/statsd.te, private/system_server.te
+(allow statsd su (fifo_file (read)))
+(allow system_server su (fifo_file (append)))
+;; private/init.te (init may start services with seclabel u:r:su:s0)
+(allow init su (process (transition)))
+(dontaudit init su (process (noatsecure)))
+(allow init su (process (siginh rlimitinh)))
+;; private/su.te: domain_auto_trans(dumpstate, su_exec, su)
+(allow dumpstate su_exec (file (read getattr map execute open)))
+(allow dumpstate su (process (transition)))
+(allow su su_exec (file (read getattr map execute open entrypoint)))
+(allow su dumpstate (process (sigchld)))
+(dontaudit dumpstate su (process (noatsecure)))
+(allow dumpstate su (process (siginh rlimitinh)))
+(typetransition dumpstate su_exec process su)
+;; Not restored, because su is the SOURCE and permissive anyway: su -> dumpstate/incident/odrefresh/perfetto
+;; auto-transitions (those tools simply run in su from a root shell).

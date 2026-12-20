@@ -1,0 +1,10 @@
+<!-- OPTIONAL hardening template: insert this <signer> inside <policy> of
+     /system/etc/selinux/plat_mac_permissions.xml (XML edit, not an append), then use the
+     seinfo=posclient variant of the seapp_contexts line. The signature is the hex-encoded DER
+     certificate of the key that signs com.clip.postest, e.g.
+       keytool -exportcert -keystore <app keystore> -alias <alias> | xxd -p | tr -d '\n'
+     (postest_app/build.sh signs with postest_app/debug.keystore, alias "debug", pass "android";
+      confirm which key signs app_v2 before using this). -->
+<signer signature="@@POSTEST_CERT_HEX@@" >
+  <seinfo value="posclient" />
+</signer>

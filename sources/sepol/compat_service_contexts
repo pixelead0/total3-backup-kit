@@ -1,0 +1,13 @@
+# compat_service_contexts -- OEM /system/etc/selinux/plat_service_contexts entries (lines 474-484) for pos_service,
+# absent from the GSI. Append to /system/etc/selinux/plat_service_contexts (or system_ext_service_contexts).
+com.pos.service.servicemanager                 u:object_r:pos_service:s0
+com.pos.service.accessory                      u:object_r:pos_service:s0
+com.pos.service.spupdate                       u:object_r:pos_service:s0
+com.pos.service.btchannel                      u:object_r:pos_service:s0
+com.pos.service.card                           u:object_r:pos_service:s0
+com.pos.service.communication                  u:object_r:pos_service:s0
+com.pos.service.emvcore                        u:object_r:pos_service:s0
+com.pos.service.keypad                         u:object_r:pos_service:s0
+com.pos.service.printer                        u:object_r:pos_service:s0
+com.pos.service.security                       u:object_r:pos_service:s0
+com.pos.service.cardreader                     u:object_r:pos_service:s0

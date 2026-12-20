@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# mtkp2: the flasher's name for the repo's patched mtkclient (bin/mtkp: pinned upstream + the two proven
+# patches, built by ./kit setup). Kept so the flasher's scripts and docs keep working.
+exec "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/bin/mtkp" "$@"

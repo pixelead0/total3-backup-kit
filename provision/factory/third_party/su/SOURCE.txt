@@ -1,0 +1,9 @@
+su.cpp: unmodified copy of AOSP system/extras/su/su.cpp (Apache-2.0, header kept)
+  url:     https://android.googlesource.com/platform/system/extras/+/refs/heads/android15-qpr2-release/su/su.cpp
+  fetched: 2026-12-18 (gitiles ?format=TEXT)
+  sha256:  f82a9b9a20a66687b5c3493125c5960cace2626c4c220185c70e568834bd07d8
+include/private/android_filesystem_config.h: 2-line shim (AID_ROOT=0, AID_SHELL=2000), because the
+  AOSP header is not in the NDK. su.cpp keeps its caller check: only uid 0 (root) and 2000 (shell)
+  may run it ("not allowed" otherwise).
+Built by ../../lib/build_su.sh with NDK r27 (aarch64, static, API 35) for the LAB profile only;
+installed as /system/xbin/su 04750 root:shell u:object_r:su_exec:s0 (as AOSP userdebug fs_config).

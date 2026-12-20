@@ -1,0 +1,74 @@
+{
+  "format": "total3-flasher-deps/1",
+  "note": "Everything the flasher needs that is not in the repo, downloaded by setup/fetch.py into $TOTAL3_CACHE (default ~/.cache/total3) and checked by sha256. Google packages also carry Google's own sha1 (repository2-3.xml). Nothing here is redistributed by this repo.",
+  "items": {
+    "gsi": {
+      "what": "official AOSP 15 GSI, Android 15 BP1A.250405.005.C1, arm64, user build (developer.android.com/topic/generic-system-image/releases)",
+      "url": "https://dl.google.com/developers/android/vic/images/gsi/aosp_arm64-exp-BP1A.250405.005.C1-13151952-61d23231.zip",
+      "size": 888211669,
+      "sha256": "61d232315ad773bd4820c76c175efe6a61cd8a9a257508db588032be213e15f7",
+      "file": "downloads/aosp_arm64-exp-BP1A.250405.005.C1-13151952-61d23231.zip",
+      "extract_member": {
+        "member": "system.img",
+        "to": "gsi/system.img",
+        "size": 1899589632,
+        "sha256": "27321f9655530f014c884a690f49a53e6f3beeda71f4f27cbc141b17a8e86954"
+      }
+    },
+    "ndk": {
+      "what": "Android NDK r27c (27.2.12479018): builds posrelay and su",
+      "url": "https://dl.google.com/android/repository/android-ndk-r27c-linux.zip",
+      "size": 663987688,
+      "sha1": "090e8083a715fdb1a3e402d0763c388abb03fb4e",
+      "sha256": "59c2f6dc96743b5daf5d1626684640b20a6bd2b1d85b13156b90333741bad5cc",
+      "file": "downloads/android-ndk-r27c-linux.zip",
+      "unzip_to": "android-ndk-r27c"
+    },
+    "build-tools": {
+      "what": "Android SDK build-tools 37.0.0 (aapt, aapt2, d8, zipalign, apksigner, dexdump): builds and checks the POS app",
+      "url": "https://dl.google.com/android/repository/build-tools_r37_linux.zip",
+      "size": 66135704,
+      "sha1": "70954e99f4c3d9d46ee70fa32624672fe7cd6ebe",
+      "sha256": "01af179347cbcd9c208b7f8171f7b21f6dd1d2f85bcd15e88caa51d5d7b86060",
+      "file": "downloads/build-tools_r37_linux.zip",
+      "unzip_to": "sdk/build-tools/37.0.0"
+    },
+    "platform-30": {
+      "what": "Android SDK platform android-30 r03 (android.jar): compiles the POS app",
+      "url": "https://dl.google.com/android/repository/platform-30_r03.zip",
+      "size": 52328361,
+      "sha1": "e7c6280901dcfa511af098d67dd88c4dfcbc6ea2",
+      "sha256": "f3f5b75744dbf6ee6ed3e8174a71e513bfee502d0bc3463ea97e517bff68d84e",
+      "file": "downloads/platform-30_r03.zip",
+      "unzip_to": "sdk/platforms/android-30"
+    },
+    "libsepol": {
+      "what": "SELinux userspace 3.8.1: libsepol (+ chkcon, sepol_check_access)",
+      "url": "https://github.com/SELinuxProject/selinux/releases/download/3.8.1/libsepol-3.8.1.tar.gz",
+      "sha256": "0e78705305f955abd4c0654d37a5477ee26349ab74db9e2b03a7868897ae1ddf",
+      "file": "downloads/libsepol-3.8.1.tar.gz",
+      "untar_to": "src/libsepol-3.8.1"
+    },
+    "libselinux": {
+      "what": "SELinux userspace 3.8.1: libselinux (needed by setools)",
+      "url": "https://github.com/SELinuxProject/selinux/releases/download/3.8.1/libselinux-3.8.1.tar.gz",
+      "sha256": "ec2d2789f931152d21c1db1eb4bc202ce4eccede34d9be9e360e3b45243cee2c",
+      "file": "downloads/libselinux-3.8.1.tar.gz",
+      "untar_to": "src/libselinux-3.8.1"
+    },
+    "secilc": {
+      "what": "SELinux userspace 3.8.1: secilc, the CIL compiler Android's init runs",
+      "url": "https://github.com/SELinuxProject/selinux/releases/download/3.8.1/secilc-3.8.1.tar.gz",
+      "sha256": "3db2974dd9a3c8403ada0392deff267b0398a74b4e7a0b051af76457270848d1",
+      "file": "downloads/secilc-3.8.1.tar.gz",
+      "untar_to": "src/secilc-3.8.1"
+    },
+    "setools": {
+      "what": "setools 4.6.0 (seinfo): permissive-domain check of the compiled policy",
+      "url": "https://github.com/SELinuxProject/setools/archive/refs/tags/4.6.0.tar.gz",
+      "sha256": "d143da7c0f155a67590983c7ff7f7c181c0ebaf350b37a28b34198c6b4b9a5d2",
+      "file": "downloads/setools-4.6.0.tar.gz",
+      "untar_to": "src/setools-4.6.0"
+    }
+  }
+}

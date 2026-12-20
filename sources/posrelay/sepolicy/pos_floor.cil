@@ -1,0 +1,66 @@
+;; =============================================================================
+;; pos_floor.cil -- POS stack additions on top of GSI plat + mtk_gsi_compat.cil + posrelay.cil
+;;   A. xc-posild: reconciliation of pos_re/sepolicy/xc-posild.cil with the GSI build
+;;   B. pos_client_app: domain of com.clip.postest (seapp_contexts), talks ONLY to posrelay
+;;   C. /dev/xcspilcm (front display) gets its own type instead of generic "device"
+;; Installed as part of /system/etc/selinux/mapping/202404.compat.cil (see ../README.md).
+;; =============================================================================
+
+;; ---- A. xc-posild -----------------------------------------------------------
+;; Every rule of pos_re/sepolicy/xc-posild.cil was checked against GSI + vendor +
+;; mtk_gsi_compat.cil (verify/out/xc-posild_reconcile.txt): all are already effective except
+;; getattr on the SP UART. The vendor rule "allow xc-posild_202404 ttyS_device_202404
+;; chr_file {ioctl read write open}" reaches xc-posild through the 202404 mapping in
+;; mtk_gsi_compat.cil; this adds the missing getattr (fstat/isatty on /dev/ttyS1).
+(allow xc-posild ttyS_device (chr_file (getattr)))
+;; Deliberately NOT carried over from pos_re/sepolicy/pos_client_app.cil:
+;;   (allow pos_client_app posild_socket ...), (allow pos_client_app xc-posild (unix_stream_socket (connectto))),
+;;   (allow xc-posild pos_client_app (fd (use)))  -- with posrelay the app never talks to posild.
+
+;; ---- C. front display node ---------------------------------------------------
+;; /dev/xcspilcm (lcm-spi.ko, ST77921 sub panel; fops open/read/write/release/fsync, no ioctl).
+;; Created by ueventd (dev_type chr_file create is generic). The vendor init.mt6768.rc
+;; (post-fs-data) does "chown system system" + "chmod 0666"; vendor rc commands run in the
+;; vendor_init subcontext, which already has setattr on dev_type. The init rule below covers the
+;; same commands issued from a /system rc. mlstrustedobject like gpu_device: apps (s0:cNNN) write it.
+(type sublcm_device)
+(roletype object_r sublcm_device)
+(typeattributeset dev_type (sublcm_device))
+(typeattributeset mlstrustedobject (sublcm_device))
+(allow init sublcm_device (chr_file (getattr setattr)))
+
+;; ---- B. pos_client_app ------------------------------------------------------
+;; Based on untrusted_app_29 (the app targets SDK 29): the same attributes and type-specific
+;; tmpfs/userfaultfd rules as system/sepolicy/private/untrusted_app_29.te in the GSI plat
+;; policy, plus the POS grants at the end. NOT copied: the legacy targetSdk<=32 extras of
+;; untrusted_app_29 (direct mdnsd socket, netlink nlmsg_getneigh, apk_data_file watch); the
+;; plat neverallows only exempt the untrusted_app_NN types by name, so a clone carrying them
+;; violates 5 neverallows (verify/out/neverallow_new.txt). Without them pos_client_app behaves
+;; like a current-SDK untrusted_app for those three points.
+(type pos_client_app)
+(roletype object_r pos_client_app)
+(typeattributeset domain (pos_client_app))
+(typeattributeset coredomain (pos_client_app))
+(typeattributeset appdomain (pos_client_app))
+(typeattributeset untrusted_app_all (pos_client_app))
+(typeattributeset netdomain (pos_client_app))
+(typeattributeset bluetoothdomain (pos_client_app))
+
+(type pos_client_app_userfaultfd)
+(roletype object_r pos_client_app_userfaultfd)
+(typetransition pos_client_app tmpfs file appdomain_tmpfs)
+(typetransition pos_client_app pos_client_app anon_inode "[userfaultfd]" pos_client_app_userfaultfd)
+(allow pos_client_app pos_client_app_userfaultfd (anon_inode (ioctl read create)))
+(dontaudit su pos_client_app_userfaultfd (anon_inode (ioctl read write create getattr setattr lock relabelfrom relabelto append map unlink link rename execute quotaon mounton audit_access open execmod watch watch_mount watch_sb watch_with_perm watch_reads)))
+(allow pos_client_app appdomain_tmpfs (file (read write getattr map execute)))
+
+;; POS grants: the relay socket and the front display node, nothing else.
+(allow pos_client_app posrelay_socket (sock_file (write getattr)))
+(allow pos_client_app posrelay (unix_stream_socket (connectto)))
+(allow pos_client_app sublcm_device (chr_file (open read write getattr)))
+;; Optional, NOT enabled: /sys/class/sublcm/{size,brightness,screen_on} are generic sysfs
+;; (and system:system), so the app cannot read the panel size there; hard-code the panel
+;; geometry in the app, or add e.g.
+;;   (type sysfs_sublcm) (typeattributeset fs_type (sysfs_sublcm)) (typeattributeset sysfs_type (sysfs_sublcm))
+;;   (genfscon sysfs "/class/sublcm" (u object_r sysfs_sublcm ((s0) (s0))))
+;;   (allow pos_client_app sysfs_sublcm (file (read open getattr)))

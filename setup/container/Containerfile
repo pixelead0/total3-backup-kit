@@ -1,0 +1,18 @@
+# Containerfile: a Linux x86_64 host for the flasher side (./kit setup without --backup-only,
+# ./provision.sh deps|build), for machines where it does not run natively: macOS, or a distribution
+# that does not package lpmake/lpunpack/avbtool (Debian, Ubuntu). Arch Linux is the distribution the
+# flasher was proven on. Nothing per-unit and nothing downloaded lives in the image: the repo, the unit
+# folders, the cache and the keys are mounted from the host (see setup/container/README.md).
+#
+#   docker build -t total3-flasher:arch -f setup/container/Containerfile setup/container
+#   (podman build works the same; the image is linux/amd64 only: the pinned Android NDK and SDK
+#   build-tools are x86_64 binaries)
+FROM archlinux:latest
+# Backup side + flasher side package lists of setup/setup.sh (Arch), plus what a bare image lacks.
+RUN pacman -Syu --noconfirm --needed \
+      git python libusb usbutils android-tools erofs-utils e2fsprogs lz4 \
+      libxml2 unzip util-linux file gcc make flex pkgconf pcre2 jdk-openjdk \
+      base-devel curl which diffutils rsync \
+ && pacman -Scc --noconfirm
+# The scripts run as the host user (docker run --user), whose uid has no passwd entry in the image.
+ENV USER=total3 LANG=C.UTF-8

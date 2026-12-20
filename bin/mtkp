@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# mtkp: the kit's patched mtkclient (pinned upstream + the two proven patches; ./kit setup builds it).
+#   MTK_FORCE_BYPASS=1 bin/mtkp --preloader PL <mtkclient command ...>
+# The kit's runner sets MTK_FORCE_BYPASS=1 itself. NEVER run 'da seccfg unlock' (blocked: exit 6).
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+PKG="${MTK_PKG_ROOT:-$HERE/build/mtkclient-kit}"
+PY="${KIT_PYTHON:-$HERE/.venv/bin/python3}"
+if [ ! -f "$PKG/mtkclient/mtk.py" ]; then
+  echo "mtkp: $PKG is missing; run ./kit setup" >&2
+  exit 2
+fi
+[ -x "$PY" ] || PY=python3
+. "$HERE/setup/host_env.sh"
+export PYTHONPATH="$PKG${PYTHONPATH:+:$PYTHONPATH}"
+if [ "$(uname -s)" = Darwin ] && [ "${KIT_MAC_USB_SHIM:-1}" != 0 ]; then
+  # macOS: same mtkclient, started through a launcher that works around pyusb's interface claim
+  # (lib/mtkp_darwin.py explains why). KIT_MAC_USB_SHIM=0 runs mtkclient directly.
+  exec "$PY" "$HERE/lib/mtkp_darwin.py" "$PKG/mtkclient/mtk.py" "$@"
+fi
+exec "$PY" "$PKG/mtkclient/mtk.py" "$@"

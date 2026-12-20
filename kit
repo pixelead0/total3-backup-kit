@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# kit: Clip Total 3 (Kozen K1352 / MT6768) stock-firmware backup kit. Linux (reference) and macOS.
+#   ./kit setup            once per machine (venv, pinned + patched mtkclient, then doctor)
+#   ./kit <command> ...    doctor | identify | backup | verify-backup | copy | status | carrier | restore
+#   ./kit --help
+# Read docs/NEW_UNIT_RUNBOOK.md before plugging in a new unit. ">>> HUMAN:" lines are physical steps.
+set -euo pipefail
+umask 077                                   # unit backups and logs are per-unit secrets: owner-only
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+. "$HERE/setup/host_env.sh"
+export PYTHONDONTWRITEBYTECODE=1
+export MTK_PKG_ROOT="${MTK_PKG_ROOT:-$HERE/build/mtkclient-kit}"
+export MTKP="${MTKP:-$HERE/bin/mtkp}"
+if [ "${1:-}" = "setup" ]; then
+  shift
+  exec bash "$HERE/setup/setup.sh" "$@"
+fi
+PY="${KIT_PYTHON:-$HERE/.venv/bin/python3}"
+if [ ! -x "$PY" ]; then
+  echo "kit: no Python venv at $HERE/.venv. Run: ./kit setup   (docs/SETUP_LINUX.md, docs/SETUP_MACOS.md)" >&2
+  exit 2
+fi
+export KIT_PYTHON="$PY"
+exec "$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); from kitlib.cli import main; sys.exit(main(sys.argv[2:]))' \
+  "$HERE/lib" "$@"

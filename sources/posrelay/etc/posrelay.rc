@@ -1,0 +1,30 @@
+# /system/etc/init/posrelay.rc  (0644 root:root, u:object_r:system_file:s0)
+# posrelay: uid-system relay between ONE allow-listed app (com.clip.postest) and the OEM POS
+# daemon xc-posild. See diag_20261217/posrelay/README.md.
+
+service posrelay /system/bin/posrelay
+    class main
+    user system
+    group system
+    socket posrelay stream 0666 system system
+    disabled
+    # not oneshot: init restarts it if it crashes (default restart period 5 s)
+
+# Start after posild: posil-daemon is declared by the retained vendor init.project.rc and started
+# by xc-posild.rc on sys.boot_completed=1. (posrelay also retries /dev/socket/posild with backoff
+# while a client waits, and posild only listens ~10 s after it starts, so this is ordering only.)
+on property:sys.boot_completed=1 && property:init.svc.posil-daemon=running
+    # Touch-panel/NFC coexistence node (persist.sys.tp_nfc_compatible=8). The vendor
+    # init.mt6768.rc makes it 0666 root on boot; SELinux (sysfs_pos_nfc_mode, posrelay.cil)
+    # limits writers to posrelay, and this limits DAC to uid system.
+    chown system system /sys/devices/platform/11007000.i2c/i2c-0/0-003c/omnivision_tcm.0/nfc_mode
+    chmod 0660 /sys/devices/platform/11007000.i2c/i2c-0/0-003c/omnivision_tcm.0/nfc_mode
+    start posrelay
+
+# Alternative node (sp_pay.ko proxy to the same td4160 function); only if the service line is
+# changed to "/system/bin/posrelay -n /sys/devices/platform/sp_pay/nfc_mode":
+#    chown system system /sys/devices/platform/sp_pay/nfc_mode
+#    chmod 0660 /sys/devices/platform/sp_pay/nfc_mode
+# To start posrelay even when posild never comes up (posrelay then logs its connect failures):
+# on property:sys.boot_completed=1
+#    start posrelay

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  /system/etc/default-permissions/default-permissions-com.clip.postest.xml
+  Installed by provision/factory/build_artifacts.sh (0644 root:root u:object_r:system_file:s0).
+
+  AOSP 15 QPR2 DefaultPermissionGrantPolicy (frameworks/base android15-qpr2-release) reads
+  /system/etc/default-permissions/*.xml and grants each listed DANGEROUS permission when the package
+  isSystemApp() (true for /system/app/PosTest) and targets SDK > 22 (com.clip.postest targets 29).
+  Grants run in grantDefaultPermissions(userId): on first boot of a fresh userdata, and again only
+  when the build fingerprint changes. fixed="false": the user can still revoke them in Settings.
+  Restricted (storage) permissions are whitelisted automatically for these exceptions.
+-->
+<exceptions>
+    <exception package="com.clip.postest">
+        <permission name="android.permission.CAMERA" fixed="false"/>
+        <permission name="android.permission.READ_EXTERNAL_STORAGE" fixed="false"/>
+        <permission name="android.permission.WRITE_EXTERNAL_STORAGE" fixed="false"/>
+    </exception>
+</exceptions>

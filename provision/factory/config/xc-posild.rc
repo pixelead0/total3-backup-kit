@@ -1,0 +1,32 @@
+# /system/etc/init/xc-posild.rc for the AOSP 15 GSI on the Clip Total 3 (Kozen K1352)
+# Installed by provision/factory/build_artifacts.sh (0644 root:root u:object_r:system_file:s0).
+#
+# Derived from diag_20261217/pos_re/xc-posild.rc (sha256 recorded in the build manifest).
+# Factory changes compared with that file:
+#   1. REMOVED `chmod 0666 /dev/socket/posild`: posrelay (uid system) is posild's only client, so the
+#      socket stays as init creates it, 0660 system:radio (vendor init.project.rc "socket posild").
+#   2. The pay_wakeup write needs SELinux support: the node is generic sysfs and init may not write
+#      sysfs, so the factory policy labels just this node sysfs_sp_pay_wakeup and allows init to write
+#      it (config/sepolicy/factory_pos_extras.cil).
+#   3. The commented "fallback service" block of the original is dropped: the retained vendor
+#      init.project.rc declares posil-daemon (class main, disabled, user root, group root system log,
+#      sockets posild + posild-debug 660 system radio), and a second definition would be ignored.
+#
+# The service itself is declared by the vendor (/vendor/etc/init/hw/init.project.rc, imported by
+# init.mt6768.rc). On the OEM build spupdate started it via dev.pos.posild=start; spupdate is not
+# shipped (never ship it: SP reflash risk), so this file starts the daemon.
+# Do NOT set dev.pos.bridge=*: the vendor rc then stops posil-daemon.
+
+on post-fs-data
+    # Lost with the OEM /system/build.prop. Without posild.libpath the daemon logs
+    # "**POSIL Daemon posilLibPath=NULL**" and idles forever.
+    setprop posild.libpath /system/lib/lib-xc-posil.so
+    setprop posild.libargs "-d /dev/ttyS1 -c /sys/devices/platform/sp_pay/pay_rst"
+    # SP UART speed (921600 on the OEM build; lib-xc-posil.so assumes 1000000 when unset).
+    setprop persist.sys.posil.sp.baudrate 921600
+    setprop sys.posil.sp.baudrate-0 921600
+
+on property:sys.boot_completed=1
+    # OEM PowerManagerService wrote 1 here on every wake. Keep the SP awake.
+    write /sys/devices/platform/sp_pay/pay_wakeup 1
+    start posil-daemon

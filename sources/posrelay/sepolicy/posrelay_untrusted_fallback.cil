@@ -1,0 +1,18 @@
+;; =============================================================================
+;; posrelay_untrusted_fallback.cil -- OPTIONAL. Not part of the default 202404.compat.cil.
+;; Lets every untrusted_app_NN domain (attribute untrusted_app_all) reach the relay socket, for the
+;; case where com.clip.postest does not land in pos_client_app (seapp_contexts line missing or
+;; not matching). Use the pre-built 202404.compat.with_untrusted_fallback.cil instead of
+;; 202404.compat.cil to enable it.
+;;
+;; Tradeoff: SELinux then no longer separates our app from any other third-party app at the
+;; socket. The only gate left is posrelay's own check (SO_PEERCRED uid == uid of a package in
+;; /system/etc/posrelay.allow, resolved from packages.list), which is kernel-backed and cannot be
+;; spoofed, but every installed app can now reach posrelay's accept/peer-check code and fill the
+;; log with rejections. A rejected peer never reaches posild and cannot take or disturb the active
+;; session. The fallback grants the socket only: the front display (/dev/xcspilcm,
+;; sublcm_device) stays pos_client_app-only. If the app is ever platform-signed it lands in
+;; platform_app (seinfo=platform outranks name=), which this file does not cover either.
+;; =============================================================================
+(allow untrusted_app_all posrelay_socket (sock_file (write getattr)))
+(allow untrusted_app_all posrelay (unix_stream_socket (connectto)))

@@ -1,0 +1,13 @@
+{
+ "upstream": "https://github.com/bkerler/mtkclient",
+ "tag": "v2.1.4.1",
+ "commit": "5a863eece86fcaa97cb8325cf747e0aae3c307e4",
+ "base_tree_sha256": "685f399773dbdbad068dc3c33cd9dd37425151734089db55d18600b837d7c1b0",
+ "patched_sha256": {
+  "mtk.py": "20e3b268ab0b499fc548a27c51def8b15fdea056315249a8a349625a616d9bfe",
+  "Library/DA/mtk_da_handler.py": "cdf578d7a8ff64d4c1afb96d77d5de375b9ed6f906096a2efbdb3df315c0bffc",
+  "Library/clip_ext.py": "fe57aa8dd985b150329ef10f2c104e49265d1217bb5484ea166e49a9f1d0d938",
+  "Library/clip_seccfg_v4.py": "ff5e94aac269c4748bf42747f26fb4e63bb70cd6dae29fd1dcf27d0fb930ff4c"
+ },
+ "proven_by": "patched_sha256 = the lab pipeline's flash/mtkclient_v2 build (CLIP_V2_MANIFEST.json, built 2026-12-19T05:17Z) that ran every identify/backup/flash session on unit k1352-6874bf4faf2b075c"
+}

@@ -1,0 +1,25 @@
+# /system/etc/init/lab_adb.rc -- LAB PROFILE ONLY (provision/factory/build_artifacts.sh --profile lab)
+# 0644 root:root u:object_r:system_file:s0. The clean profile never contains this file.
+#
+# 1. Pre-authorises the lab host adb key(s): /system/etc/lab/adb_keys (public keys only, 0644) is
+#    copied to /data/misc/adb/adb_keys (system:shell 0640, u:object_r:adb_keys_file:s0) on every
+#    boot. Keys a user accepts through the on-screen dialog are therefore replaced at the next boot.
+# 2. Enables adb over USB: persist.sys.usb.config=adb (AdbService turns that into ADB_ENABLED=1).
+#    ro.adb.secure stays 1, so adb still requires one of the pre-authorised keys.
+# Replaces the Magisk overlay rc used during bring-up (adbboot/init.claude_debug.rc).
+# SECURITY: lab images grant root to anyone with adb access (see lab_debug.cil). Never ship them.
+
+on post-fs-data
+    mkdir /data/misc/adb 02750 system shell
+    copy /system/etc/lab/adb_keys /data/misc/adb/adb_keys
+    chown system shell /data/misc/adb/adb_keys
+    chmod 0640 /data/misc/adb/adb_keys
+    restorecon /data/misc/adb/adb_keys
+
+# Runs after init.rc's own load_persist_props_action handler (same trigger, parsed later), so the
+# value is set after /data/property is loaded and is persisted.
+on load_persist_props_action
+    setprop persist.sys.usb.config adb
+
+on boot
+    setprop sys.usb.config adb

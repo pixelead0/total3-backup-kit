@@ -1,0 +1,40 @@
+;; =============================================================================
+;; factory_pos_extras.cil -- appended by provision/factory/build_artifacts.sh (BOTH profiles) after
+;; posrelay/sepolicy/202404.compat.cil, into the single /system/etc/selinux/mapping/202404.compat.cil.
+;;
+;; Why: pos_re/xc-posild.rc writes "1" to /sys/devices/platform/sp_pay/pay_wakeup from init at
+;; sys.boot_completed=1 (the OEM PowerManagerService did it on every wake). That node has no genfscon
+;; on this device, so it is generic "sysfs", and the compiled GSI+vendor policy DENIES
+;; init -> sysfs:file write (checked with sepol_check_access). Same pattern as posrelay.cil uses for
+;; nfc_mode: give exactly this one node its own type and let init write it.
+;; vendor_init keeps its chmod (vendor init.mt8786.rc: chmod 0666 .../pay_wakeup).
+;; =============================================================================
+(type sysfs_sp_pay_wakeup)
+(roletype object_r sysfs_sp_pay_wakeup)
+(typeattributeset fs_type (sysfs_sp_pay_wakeup))
+(typeattributeset sysfs_type (sysfs_sp_pay_wakeup))
+(genfscon sysfs "/devices/platform/sp_pay/pay_wakeup" (u object_r sysfs_sp_pay_wakeup ((s0) (s0))))
+(allow init sysfs_sp_pay_wakeup (file (write open getattr setattr)))
+(allow vendor_init sysfs_sp_pay_wakeup (file (getattr setattr)))
+
+;; =============================================================================
+;; Front display power/brightness for the app (2026-12-19). /sys/class/sublcm/ is a real class
+;; directory (lcm-spi.ko class attributes, not symlinks), so per-file genfscon matches the kernfs path;
+;; the Kozen vendor policy itself uses per-file genfscon under /class/ (e.g.
+;; /class/misc/mali0/device/power_policy). Only screen_on and brightness are relabelled; rgb (a test
+;; fill) and size stay generic sysfs. Before this they were generic sysfs: the only other user is the
+;; vendor init.mt6768.rc (vendor_init: chown system system + chmod 664, lines ~891-896).
+;; mlstrustedobject like sublcm_device: apps run at s0:cNNN (levelFrom=all).
+;; DAC: /system/etc/init/clip_frontdisplay.rc chmods both to 0666 at boot_completed (after the vendor
+;; chown), so SELinux is the real gate, the same pattern as /dev/xcspilcm.
+;; =============================================================================
+(type sysfs_sublcm_ctl)
+(roletype object_r sysfs_sublcm_ctl)
+(typeattributeset fs_type (sysfs_sublcm_ctl))
+(typeattributeset sysfs_type (sysfs_sublcm_ctl))
+(typeattributeset mlstrustedobject (sysfs_sublcm_ctl))
+(genfscon sysfs "/class/sublcm/screen_on" (u object_r sysfs_sublcm_ctl ((s0) (s0))))
+(genfscon sysfs "/class/sublcm/brightness" (u object_r sysfs_sublcm_ctl ((s0) (s0))))
+(allow pos_client_app sysfs_sublcm_ctl (file (open read write getattr)))
+(allow vendor_init sysfs_sublcm_ctl (file (getattr setattr)))
+(allow init sysfs_sublcm_ctl (file (getattr setattr)))

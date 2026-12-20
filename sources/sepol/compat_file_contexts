@@ -1,0 +1,10 @@
+# compat_file_contexts -- OEM (Kozen K1352) /system/etc/selinux/plat_file_contexts entries for the
+# mtk_gsi_compat.cil types that the AOSP 15 GSI lacks. Append to /system/etc/selinux/plat_file_contexts
+# (or system_ext_file_contexts) when xc-posild/spupdate are added to /system. Verbatim from OEM lines 707-712.
+# Note: GSI has '/dev/ttyS[0-9]* serial_device'; vendor_file_contexts already relabels /dev/ttyS.* and ttyS0-2 as ttyS_device.
+/system/bin/spupdate        u:object_r:spupdate_exec:s0
+/system/bin/xc-posild        u:object_r:xc-posild_exec:s0
+/dev/socket/posild        u:object_r:posild_socket:s0
+/dev/socket/posild-debug        u:object_r:posild_socket:s0
+/dev/poss        u:object_r:pos_device:s0
+/dev/ttyS*  u:object_r:ttyS_device:s0

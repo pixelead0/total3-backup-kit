@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Blocks commits that could carry per-unit data, secrets or binaries (enabled by ./kit setup:
+# git config core.hooksPath hooks). Bypass only for a reviewed false positive: git commit --no-verify.
+set -uo pipefail
+fail=0
+say() { echo "pre-commit: $*" >&2; fail=1; }
+while IFS= read -r -d '' f; do
+  case "$f" in
+    *.bin|*.img|*.mtks|*hwparam.json|*.state|*/clip_units/*|clip_units/*|build/*|.venv/*|*unit.json|*carrier.json)
+      say "refusing per-unit/binary path: $f";;
+  esac
+  [ -f "$f" ] || continue
+  if [ "$(git diff --cached --numstat -- "$f" | cut -f1)" = "-" ]; then say "binary file: $f"; fi
+  sz=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
+  [ "$sz" -gt 1048576 ] && say "file over 1 MiB: $f ($sz bytes)"
+  blob=$(git show ":$f" 2>/dev/null) || continue
+  # ME_ID/SOC_ID-style raw ids (exactly 32 hex chars), MAC addresses, ICCID/IMSI-looking digit runs.
+  # Allowed 32-hex values: the test fixtures' FAKE ids and mtkclient's public software key/IV (upstream constants).
+  if printf '%s' "$blob" | grep -nE '(^|[^0-9a-fA-F])[0-9a-fA-F]{32}([^0-9a-fA-F]|$)' | grep -viE 'FAKE_|fake|00112233445566778899aabbccddeeff|ffeeddccbbaa99887766554433221100|11223344556677889900aabbccddeeff|0f1e2d3c4b5a69788796a5b4c3d2e1f0|25A1763A21BC854CD569DC23B4782B63|57325A5A125497661254976657325A5A|325041592E5359532E4444463031' | head -3 | grep -q .; then
+    say "32-hex value (raw ME_ID/CID?) in $f"
+  fi
+  if printf '%s' "$blob" | grep -qE '\b([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b'; then say "MAC address in $f"; fi
+  if printf '%s' "$blob" | grep -qE '\b89[0-9]{17,18}\b|\b(334|310|311|901)[0-9]{12}\b'; then say "ICCID/IMSI-like number in $f"; fi
+  if printf '%s' "$blob" | grep -qiE '"(meid|socid|cid)"[[:space:]]*:[[:space:]]*"[0-9a-f]{16,}"'; then say "raw id field in $f"; fi
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+[ "$fail" = 0 ] || { echo "pre-commit: blocked (see docs/HARD_RULES.md)" >&2; exit 1; }

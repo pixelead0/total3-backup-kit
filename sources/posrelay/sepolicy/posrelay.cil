@@ -1,0 +1,78 @@
+;; =============================================================================
+;; posrelay.cil -- SELinux policy for /system/bin/posrelay on the AOSP 15 GSI (Clip Total 3 / K1352)
+;; posrelay: uid system, started by init (/system/etc/init/posrelay.rc), single client of
+;; xc-posild (/dev/socket/posild), serves one allow-listed app on /dev/socket/posrelay and
+;; toggles the touch-panel nfc_mode sysfs node around PICC open/close.
+;;
+;; Needs the types of mtk_gsi_compat.cil (xc-posild, posild_socket) in the same policy build.
+;; Installed as part of /system/etc/selinux/mapping/202404.compat.cil (see ../README.md).
+;; Attribute choices follow the GSI plat policy (logd/logdw_socket/property_socket pattern):
+;;   mlstrustedsubject on posrelay   - apps run at s0:cNNN (levelFrom=all); the MLS constraint on
+;;                                     unix_stream_socket connectto needs l1==l2 or an mlstrusted end
+;;   mlstrustedobject on the socket  - MLS constraint on sock_file write, same reason
+;; =============================================================================
+
+;; ---- types ------------------------------------------------------------------
+(type posrelay)
+(roletype object_r posrelay)
+(typeattributeset domain (posrelay))                 ; role r gets it via (roletype r domain)
+(typeattributeset coredomain (posrelay))
+(typeattributeset mlstrustedsubject (posrelay))
+
+(type posrelay_exec)
+(roletype object_r posrelay_exec)
+(typeattributeset file_type (posrelay_exec))
+(typeattributeset exec_type (posrelay_exec))
+(typeattributeset system_file_type (posrelay_exec))
+
+(type posrelay_socket)
+(roletype object_r posrelay_socket)
+(typeattributeset file_type (posrelay_socket))
+(typeattributeset coredomain_socket (posrelay_socket))
+(typeattributeset mlstrustedobject (posrelay_socket))
+
+;; Touch-panel/NFC coexistence node. Both are generic "sysfs" on this device (no genfscon in
+;; GSI plat, plat genfs 202504 or the Kozen vendor policy). Labelled here so posrelay can be
+;; given exactly these two files instead of all of sysfs.
+;;  - omnivision_tcm.0/nfc_mode: what the OEM com.pos.service wrote for
+;;    persist.sys.tp_nfc_compatible=8 (TP_NFC_COMPATIBLE_2351; 2351 = this board, r2351);
+;;    td4160.ko ovt_tcm_sysfs_nfc_mode_store; vendor init.mt6768.rc chmods it 0666.
+;;  - sp_pay/nfc_mode: sp_pay.ko proxy; kstrtobool, then xc_set_nfc_mode_td4160() if the
+;;    LCM is xc_td4160 (same touch driver), "ili9883c no NFC func ops" for the other panel.
+;;    Not used by the OEM; labelled only so posrelay -n can be pointed at it.
+(type sysfs_pos_nfc_mode)
+(roletype object_r sysfs_pos_nfc_mode)
+(typeattributeset fs_type (sysfs_pos_nfc_mode))
+(typeattributeset sysfs_type (sysfs_pos_nfc_mode))
+(genfscon sysfs "/devices/platform/11007000.i2c/i2c-0/0-003c/omnivision_tcm.0/nfc_mode" (u object_r sysfs_pos_nfc_mode ((s0) (s0))))
+(genfscon sysfs "/devices/platform/sp_pay/nfc_mode" (u object_r sysfs_pos_nfc_mode ((s0) (s0))))
+
+;; ---- init_daemon_domain(posrelay) -------------------------------------------
+(allow init posrelay_exec (file (read getattr map execute open)))
+(allow init posrelay (process (transition)))
+(allow posrelay posrelay_exec (file (read getattr map execute open entrypoint)))
+(dontaudit init posrelay (process (noatsecure)))
+(allow init posrelay (process (siginh rlimitinh)))
+(typetransition init posrelay_exec process posrelay)
+
+;; ---- listening socket: created by init from "socket posrelay stream 0666 system system"
+;; (init: setsockcreatecon(u:r:posrelay:s0) + file_contexts label for the path; the generic
+;;  init rules cover domain:unix_stream_socket {create bind setopt} and domain init:fd use)
+(allow init posrelay_socket (sock_file (create getattr setattr unlink)))
+(allow posrelay self (unix_stream_socket (create bind listen accept connect read write getattr getopt setopt shutdown)))
+
+;; ---- client of xc-posild (peer-uid check in posild: uid system passes) -------
+(allow posrelay posild_socket (sock_file (write getattr)))
+(allow posrelay xc-posild (unix_stream_socket (connectto)))
+
+;; ---- allow-list resolution: /system/etc/posrelay.allow (system_file, readable by coredomain)
+;; and /data/system/packages.list (search on /data and /data/system is granted to all domains)
+(allow posrelay packages_list_file (file (read open getattr)))
+
+;; ---- nfc_mode: posrelay writes "1"/"0"; init runs chown/chmod from posrelay.rc (the vendor
+;; rc's "chmod 0666" runs as vendor_init, which has setattr on sysfs_type already)
+(allow posrelay sysfs_pos_nfc_mode (file (write open getattr)))
+(allow init sysfs_pos_nfc_mode (file (getattr setattr)))
+
+;; logging: liblog -> /dev/socket/logdw is granted to every domain by the plat policy
+;; (allow domain logdw_socket:sock_file write; allow domain logd:unix_dgram_socket sendto).

@@ -1,0 +1,29 @@
+# Built or per-machine
+.venv/
+build/
+__pycache__/
+*.pyc
+**/tests/RESULTS.txt
+# Per-unit data and anything that could carry it: NEVER in git (docs/HARD_RULES.md)
+clip_units/
+*.bin
+*.img
+*.mtks
+hwparam.json
+.state
+*.log
+carrier.json
+carrier_report.txt
+unit.json
+# flasher: build outputs, downloads and keys never go into git
+sources/posrelay/out/
+sources/posrelay/test/out/
+sources/app/out/
+provision/out/
+*.apk
+*.keystore
+*.jks
+*.zip
+*.tar.gz
+*.sepolicy
+.cache-path

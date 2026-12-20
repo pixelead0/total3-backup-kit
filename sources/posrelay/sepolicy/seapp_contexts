@@ -1,0 +1,7 @@
+# posrelay / POS floor addition for /system/etc/selinux/plat_seapp_contexts.
+# name= outranks the untrusted_app_NN (minTargetSdkVersion) lines; an app signed with the
+# platform key (seinfo=platform) would still get platform_app, so do not platform-sign it.
+user=_app name=com.clip.postest domain=pos_client_app type=app_data_file levelFrom=all
+# Hardened variant (needs a <signer> for the app's certificate with seinfo "posclient" in a
+# mac_permissions.xml; template in mac_permissions_posclient.xml.txt):
+# user=_app seinfo=posclient name=com.clip.postest domain=pos_client_app type=app_data_file levelFrom=all

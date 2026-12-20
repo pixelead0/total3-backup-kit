@@ -1,0 +1,4 @@
+# build requirements of setools 4.6.0, pinned to the versions the lab box built it with (2026-12-18)
+Cython==3.3.2
+setuptools==84.2.1
+networkx==3.7

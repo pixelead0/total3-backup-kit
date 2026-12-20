@@ -1,0 +1,8 @@
+# Appended to /system/etc/selinux/plat_seapp_contexts by provision/factory/build_artifacts.sh (both
+# profiles). Replaces posrelay/sepolicy/seapp_contexts, whose active line had no seinfo: libselinux
+# (external/selinux android_seapp.c, seapp_context_init) rejects any name= entry without a specific,
+# non-"default" seinfo ("insecure configuration!") and then discards the WHOLE file, so system_server
+# could not start (live, 2026-12-19). seinfo "posclient" is defined by the <signer> the factory adds to
+# /system/etc/selinux/plat_mac_permissions.xml, using the signing certificate of the APK it preinstalls
+# (CN=FDPoC, DER sha256 a1686241...). Do not platform-sign the app: seinfo=platform would win.
+user=_app seinfo=posclient name=com.clip.postest domain=pos_client_app type=app_data_file levelFrom=all

@@ -1,0 +1,25 @@
+# /system/etc/init/clip_ui_workarounds.rc -- UI WORKAROUNDS (superseded stopgap; OFF by default)
+# Installed by provision/factory/build_artifacts.sh ONLY with --ui-workarounds (0644 root:root
+# u:object_r:system_file:s0), together with /system/etc/clip_ui_workarounds.sh and
+# /system/product/overlay/config/config.xml (3-button nav). The root fix (debug.renderengine.backend=
+# skiaglthreaded, clip_renderengine.rc) is expected to make all three unnecessary.
+#
+# Why: the GSI's SurfaceFlinger crashes (SIGSEGV in ScreenCaptureOutput under renderScreenImpl) on screen
+# captures on this vendor. With the window/transition/animator scales at 0 the crash loop right after
+# boot (a config-change transition screenshot) stopped; stable 6+ min live (2026-12-18).
+#
+# How: a oneshot service in the shell domain as uid shell (the same identity as `adb shell settings put`;
+# Shell holds WRITE_SECURE_SETTINGS). No policy change is needed; the factory's verify_policy.sh checks
+# init->shell transition, shell_exec entrypoint, binder to servicemanager/system_server and settings_service
+# find. It runs after sys.boot_completed=1 on every boot (idempotent: it only writes a value that is not
+# already 0), so the stopgap also holds if someone changes the scales by hand.
+
+service clip_ui_workarounds /system/bin/sh /system/etc/clip_ui_workarounds.sh
+    user shell
+    group shell log
+    seclabel u:r:shell:s0
+    oneshot
+    disabled
+
+on property:sys.boot_completed=1
+    start clip_ui_workarounds

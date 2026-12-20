@@ -1,0 +1,9 @@
+# /system/etc/init/clip_frontdisplay.rc -- front display power/brightness for com.clip.postest (BOTH profiles)
+# Installed by provision/factory/build_artifacts.sh (0644 root:root u:object_r:system_file:s0).
+# The vendor init.mt6768.rc makes /sys/class/sublcm/{brightness,screen_on} system:system 0664; the app
+# (uid u0_aNNN, u:r:pos_client_app) needs to write them. SELinux is the real gate: both nodes are
+# labelled sysfs_sublcm_ctl (factory_pos_extras.cil) and only pos_client_app may write them, the same
+# pattern as /dev/xcspilcm (0666, sublcm_device).
+on property:sys.boot_completed=1
+    chmod 0666 /sys/class/sublcm/screen_on
+    chmod 0666 /sys/class/sublcm/brightness

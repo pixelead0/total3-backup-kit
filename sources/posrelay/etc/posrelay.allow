@@ -1,0 +1,6 @@
+# /system/etc/posrelay.allow  (0644 root:root, u:object_r:system_file:s0)
+# Packages allowed to use /dev/socket/posrelay, one per line ('#' starts a comment).
+# uid 0 (root) and 1000 (system) are always allowed. Each package is resolved to its uid through
+# /data/system/packages.list on every connect; the peer's exact uid (SO_PEERCRED) must match
+# (user 0 only; other Android users are not allowed).
+com.clip.postest
