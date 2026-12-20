@@ -2,7 +2,7 @@
 # provision.sh: the flasher. Builds our AOSP 15 image for ONE unit from that unit's own stock backup and
 # the official GSI, flashes it over BROM, verifies it; restores stock from the backup.
 #   ./provision.sh deps                                   host checks (udev, ModemManager, tools, cache)
-#   ./provision.sh build  --unit k1352-… --profile lab --slot a [--logo PNG --logo-bg '#000000']
+#   ./provision.sh build  --unit k1352-… --profile lab --carrier ~/clip_units/k1352-…/carrier.json [--logo PNG --logo-bg '#000000']
 #   ./provision.sh flash  --unit k1352-… --profile lab --slot a [--dry-run]
 #   ./provision.sh verify --unit k1352-…
 #   ./provision.sh restore --unit k1352-…

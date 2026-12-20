@@ -618,8 +618,27 @@ def stage_build(ctx, unit=None):
            "--slot", ctx.slot, "--profile", ctx.profile]
     for k in ctx.lab_adbkey or []:
         cmd += ["--lab-adbkey", k]
+    fargs = []
     for a in ctx.factory_arg or []:
-        cmd += a.split("=", 1) if a.startswith("--") and "=" in a else [a]
+        fargs += a.split("=", 1) if a.startswith("--") and "=" in a else [a]
+    # No default carrier (K37): the image gets exactly the APN of the unit's carrier.json, or no build.
+    carrier = ctx.carrier
+    if "--carrier" in fargs:
+        i = fargs.index("--carrier")
+        if carrier or i + 1 >= len(fargs):
+            raise StageError("give the carrier once: --carrier FILE")
+        carrier = fargs.pop(i + 1)
+        fargs.pop(i)
+    own = os.path.join(unit.dir, "carrier.json")
+    if not carrier:
+        raise StageError("build needs the unit's carrier file: --carrier %s (%s). There is no default carrier."
+                         % (own, "it exists" if os.path.isfile(own) else "not there yet: run './kit carrier --unit %s' first" % unit.id))
+    carrier = os.path.abspath(os.path.expanduser(carrier))
+    if not os.path.isfile(carrier):
+        raise StageError("--carrier %s: no such file (run './kit carrier --unit %s' first)" % (carrier, unit.id))
+    if carrier != os.path.abspath(own):
+        c.info("NOTE: --carrier %s is not this unit's own %s" % (carrier, own))
+    cmd += ["--carrier", carrier] + fargs
     if ctx.logo:
         if ctx.logo != "stock":
             ctx.logo = os.path.abspath(os.path.expanduser(ctx.logo))
@@ -632,6 +651,7 @@ def stage_build(ctx, unit=None):
         raise StageError("--logo-bg needs --logo")
     c.step("build: image factory -> %s%s" % (out, "" if not ctx.logo else " (boot logo: %s)" % (
         "the unit's own stock logos" if ctx.logo == "stock" else ctx.logo)))
+    c.info("build: carrier %s" % carrier)
     if ctx.dry_run:
         c.info("DRY-RUN: " + " ".join(cmd))
         return unit
@@ -644,7 +664,7 @@ def stage_build(ctx, unit=None):
     if p.returncode != 0:
         raise StageError("factory build failed (rc %d)" % p.returncode)
     arts = load_artifacts(ctx, unit, out)
-    unit.stage_done("build", artifacts=out, files=sorted(arts["images"]))
+    unit.stage_done("build", artifacts=out, files=sorted(arts["images"]), carrier=carrier)
     c.info("build OK: %s" % ", ".join(sorted(arts["images"])))
     return unit
 
@@ -1196,7 +1216,7 @@ def after_final_reboot(ctx, unit):
 CLEAN_CHECKLIST = """Manual checklist (clean profile; no adb):
   [ ] Boots by itself: orange 5 s notice, no key press, boot animation, home/setup screen in < 2 min
   [ ] Settings > About: Android 15; no 'device corrupt' / dm-verity screen at any boot
-  [ ] SIM registers; mobile data works (APN ott.iot.attmex.mx preset)
+  [ ] SIM registers; mobile data works (the APN of the unit's carrier.json preset)
   [ ] Wi-Fi and Bluetooth turn on
   [ ] Both cameras open
   [ ] Front customer display shows the app's test pattern; sub-touch responds

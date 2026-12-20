@@ -10,7 +10,7 @@ offline tests. USB is not passed in: `identify`, `backup`, `flash` and `restore`
 ```sh
 setup/container/run.sh ./kit setup                      # builds the image the first time; ~7 GB of downloads
 setup/container/run.sh ./provision.sh build --unit k1352-… --profile lab \
-    --factory-arg=--carrier --factory-arg="$HOME/clip_units/k1352-…/carrier.json"
+    --carrier "$HOME/clip_units/k1352-…/carrier.json"       # required: no default carrier
 setup/container/run.sh bash provision/flash/tests/run_tests.sh
 ```
 
