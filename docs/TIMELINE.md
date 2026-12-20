@@ -119,6 +119,7 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 | ~06:25 | **Build OK** (lab profile, the unit's own slot `a`, slot `b` left alone): 106 policy checks PASS, 0 FAIL; APN check: one entry for the SIM's network, the chosen one; `ro.com.android.dataroaming=true`. The app is signed with the container's own new key (NOTE in the log, expected). | `artifacts/build.log`, `image_checks.txt` | – |
 | ~06:30 | The flasher's offline tests failed in the container (fake mtkp started with the system `python3`, no pycryptodomex → "early USB drops"). Fixed in `test_e2e.py`; then 32 unit + 20 end-to-end OK in the container. Kit tests on macOS: 13 + 6 + 12 OK. | `provision/flash/tests/RESULTS.txt` | K33 |
 | ~07:11 | Published as a new **public** repo that starts from one fresh commit of this tree (the user's decision, K35); the earlier private repo keeps the full history. Account names removed from two rows above. Local `main` now starts at the fresh commit; `docs/dev-guide` keeps the old history and is not in the new repo. | `gh api` on the new repo | – |
+| ~07:16 | The developer guide (`docs/dev/`, 11 files: transport, printer, ICC, PICC, MSR, front display, platform, integration, reference, troubleshooting) added to the public repo as a new commit, files unchanged from the `docs/dev-guide` branch. | `git diff docs/dev-guide -- docs/dev` empty | – |
 
 ## Next
 
