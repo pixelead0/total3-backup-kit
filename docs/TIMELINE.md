@@ -121,6 +121,26 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 | ~07:11 | Published as a new **public** repo that starts from one fresh commit of this tree (the user's decision, K35); the earlier private repo keeps the full history. Account names removed from two rows above. Local `main` now starts at the fresh commit; `docs/dev-guide` keeps the old history and is not in the new repo. | `gh api` on the new repo | – |
 | ~07:16 | The developer guide (`docs/dev/`, 11 files: transport, printer, ICC, PICC, MSR, front display, platform, integration, reference, troubleshooting) added to the public repo as a new commit, files unchanged from the `docs/dev-guide` branch. | `git diff docs/dev-guide -- docs/dev` empty | – |
 
+## 2026-12-20: the container runs with podman too
+
+- `podman` 5.4.2 (Debian package, rootless) installed on the user's PC; no device involved.
+- First try failed: the repo's mounts looked owned by root and were not writable (rootless podman maps the
+  host uid to root inside). Fixed in `setup/container/run.sh`: `--userns=keep-id` when the engine is podman.
+- With it, on a copy of the repo (separate `.venv`/`build`): `./kit setup` (`flasher check OK`; the one
+  FAIL is the udev rule, expected in a container), `setup/check_flasher.sh`, `provision/flash/tests/run_tests.sh`
+  (20 tests OK, 7 skipped) and `tests/run_tests.sh` (12 tests OK).
+- `./provision.sh build --profile lab` of the unit backed up on 2026-12-19, on a **copy** of the unit folder
+  and of the cache (reflink, so `~/clip_units` and `~/.cache/total3` were not touched): `build OK`, 106 PASS,
+  0 FAIL. `super`, `system`, `init_boot` and the three `vbmeta` images are byte-identical to the earlier build
+  of that unit (only `logo_a.img` is absent: that build had `--logo`, this one none).
+- Two things found on the way, neither podman's fault:
+  1. `~/.cache/total3/setools-venv` is **per OS and Python**, like `.venv/`: the host's (Python 3.13) does not
+     work in the Arch image (3.14) and the SELinux check fails with "seinfo could not read the policy". The
+     container needs its own cache (or at least its own `setools-venv`). Not written in the README before.
+  2. `--carrier` rejects this unit's own `carrier.json`: `build_artifacts.sh` refuses `&` in apn values and
+     the carrier name is `AT&T IoT`. Open: the carrier name should be escaped, not rejected. Not fixed here.
+- Not run: macOS with `podman machine`; Apple `container`.
+
 ## Next
 
 - The user runs `kit backup`, `verify-backup`, `copy`, `status`, `carrier`, then the `total3` pipeline

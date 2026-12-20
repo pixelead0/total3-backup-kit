@@ -41,5 +41,8 @@ for d in clip_units .cache/total3 .config/total3 .android; do
   mkdir -p "$HOST_HOME/$d"; MOUNTS+=(-v "$HOST_HOME/$d:$IN_HOME/$d")
 done
 TTY=(); [ -t 0 ] && [ -t 1 ] && TTY=(-it)
-"$ENGINE" run --rm --platform linux/amd64 ${TTY[@]+"${TTY[@]}"} --user "$(id -u):$(id -g)" \
+# Rootless podman maps your uid to root inside by default, so the mounted files would look owned by root
+# and not be writable by --user: keep-id makes the uid inside the same as outside.
+USERNS=(); case "$(basename "$ENGINE")" in podman*) USERNS=(--userns=keep-id);; esac
+"$ENGINE" run --rm --platform linux/amd64 ${TTY[@]+"${TTY[@]}"} ${USERNS[@]+"${USERNS[@]}"} --user "$(id -u):$(id -g)" \
   -e HOME="$IN_HOME" -e USER=total3 -v "$TMP/passwd:/etc/passwd:ro" -v "$TMP/group:/etc/group:ro" "${MOUNTS[@]}" -w "$IN_REPO" "$IMAGE" "$@"
