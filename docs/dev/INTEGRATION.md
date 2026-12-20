@@ -59,6 +59,11 @@ this way. **[V]**
 
 ## 3. Path B (your own package name): change the image
 
+**Since 2026-12-20 the factory does steps 1 to 3 for you:** `build_artifacts.sh --pos-app PKG:CERTFILE`
+(repeatable; from the flasher `--factory-arg=--pos-app --factory-arg=PKG:CERTFILE`), described in
+[../POS_APPS.md](../POS_APPS.md). It does not edit the source files below: it adds the entries at build time.
+The steps stay here because they say what the option writes.
+
 For a separate package, the image needs all of the following (factory inputs under
 `research/provision/factory/` and `research/diag_20261217/posrelay/`):
 

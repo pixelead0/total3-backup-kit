@@ -1,0 +1,55 @@
+# More apps on the readers (`--pos-app`)
+
+The image lets exactly one app talk to the card readers and the printer: the POS Test app it preinstalls
+(`com.clip.postest`). Everything goes through `posrelay`, and three things in the image decide who may
+use it:
+
+| Where in the image | What it says |
+|---|---|
+| `/system/etc/posrelay.allow` | the package names `posrelay` accepts (it resolves each to its uid on every connect and compares it with the peer's) |
+| `/system/etc/selinux/plat_mac_permissions.xml` | a `<signer>` with the app's signing certificate, which gives the app a `seinfo` |
+| `/system/etc/selinux/plat_seapp_contexts` | a line that puts the package with that `seinfo` in the `pos_client_app` domain, the only app domain the policy lets write to the `posrelay` socket |
+
+An app that is not in all three is an ordinary `untrusted_app`: it can open the socket path and gets
+`avc: denied { write }`.
+
+## Adding an app
+
+The factory option `--pos-app PKG:CERTFILE` (repeatable) adds the three entries for one more app. The app
+itself is **not** put in the image: install it with `adb install` as usual. Only its identity is.
+
+```sh
+./provision.sh build --unit k1352-… --profile lab \
+  --factory-arg=--pos-app --factory-arg=com.example.reader:/path/to/cert.hex
+```
+
+`CERTFILE` holds the app's signing certificate as hex DER on one line. From a signed APK:
+
+```sh
+apksigner verify --print-certs-pem app.apk \
+  | sed -n '/BEGIN CERTIFICATE/,/END CERTIFICATE/p' | openssl x509 -outform DER | od -An -tx1 | tr -d ' \n' > cert.hex
+```
+
+What the factory does with it:
+
+- one `seinfo` per certificate (`posclient2`, `posclient3`, …; `posclient` stays the POS Test app's).
+  Several apps signed with the same key share one `seinfo`, and each still needs its own `--pos-app`:
+  the package name is part of both the SELinux line and the allow list.
+- refuses a certificate that is already a signer in the image (the POS Test app's, or a platform key);
+- records each app in `inputs.tsv` and logs a `NOTE` line, and after the build checks that the three
+  entries are in the image. `lib/verify_policy.sh` checks the result like any other build.
+
+Without the option the image is the same as before it existed.
+
+## What it gives the app, and what it does not
+
+- The app runs in `pos_client_app` instead of `untrusted_app` and may connect to `posrelay`.
+- `posrelay` still serves **one client at a time** (a second one gets EOF at once) and still blocks the
+  PIN-pad commands and `SP_POWER(0)` (`sources/posrelay/README.md`).
+- Use a **stable signing key**. With a debug key that gets regenerated the certificate changes, and the
+  app silently becomes an `untrusted_app` again.
+- Changing the list needs a new build and a flash. `./provision.sh flash --delta --no-wipe` writes only
+  what changed and keeps `/data` (the installed apps).
+
+A list that changes without a flash would need `posrelay` to admit by something other than the package
+name. That is not made.
