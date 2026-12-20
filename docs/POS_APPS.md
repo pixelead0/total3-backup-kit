@@ -49,7 +49,8 @@ Without the option the image is the same as before it existed.
 - Use a **stable signing key**. With a debug key that gets regenerated the certificate changes, and the
   app silently becomes an `untrusted_app` again.
 - Changing the list needs a new build and a flash. `./provision.sh flash --delta --no-wipe` writes only
-  what changed and keeps `/data` (the installed apps).
+  what changed and keeps `/data` (the installed apps). Proven on a unit on 2026-12-20: 3 of 83 `super`
+  slices plus misc, about a minute, and an app with target SDK 35 landed in `pos_client_app`.
 
 A list that changes without a flash would need `posrelay` to admit by something other than the package
 name. That is not made.
