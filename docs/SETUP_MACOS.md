@@ -3,6 +3,9 @@
 The kit detects macOS by itself (`uname -s` = `Darwin`, `sys.platform == "darwin"`) and applies the macOS
 branches; nothing changes on Linux. Checked on macOS 27.0.1, Apple silicon (arm64), 2026-12-20.
 
+The whole route for one unit, step by step (Mac for the device, a Linux machine for the build):
+[GUIDE_MAC_AND_LINUX.md](GUIDE_MAC_AND_LINUX.md).
+
 **What is proven on macOS and what is not** (2026-12-20)
 
 | | State |

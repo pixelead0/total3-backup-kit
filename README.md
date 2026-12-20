@@ -16,6 +16,7 @@ Two tools in one repo, sharing one per-unit folder:
   Nothing proprietary or binary is in the repo.
 
 The step-by-step guide for every unit, from the sealed box to the flashed image: **[docs/EVERY_UNIT.md](docs/EVERY_UNIT.md)**.
+With the cable on a Mac and the build on a Linux machine: **[docs/GUIDE_MAC_AND_LINUX.md](docs/GUIDE_MAC_AND_LINUX.md)**.
 
 ## Quick start (a new unit, a fresh Linux box)
 

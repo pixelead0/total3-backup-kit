@@ -127,6 +127,8 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 | ~05:55 | A short POWER press did nothing; after holding POWER the unit booted (orange state) and came up on adb as the lab image. | adb | – |
 | 05:58 | `provision.sh verify`, seconds after boot: 8 checks OK, `data_connected` and `ping` FAIL (the modem had not attached yet). Re-run 30 s later: **all 10 OK**. SIM registered (roaming), preferred APN = the entry from `carrier.json`, data connected: the `--carrier` hook is proven on a unit. | `logs/verify_*.json` | K31 |
 
+| ~07:00 | `docs/GUIDE_MAC_AND_LINUX.md` written at the user's request: the route that ran tonight (Mac for the device steps, a Linux machine with the container for the build), only with commands that ran, plus what went wrong and how it was fixed. The first pull request was merged upstream; a second one carries the Makefile targets, the flash record and this guide. | the guide | – |
+
 ## Next
 
 - The user runs `kit backup`, `verify-backup`, `copy`, `status`, `carrier`, then the `total3` pipeline
