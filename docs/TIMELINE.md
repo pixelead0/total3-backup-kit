@@ -121,6 +121,12 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 | ~07:11 | Published as a new **public** repo that starts from one fresh commit of this tree (the user's decision, K35); the earlier private repo keeps the full history. Account names removed from two rows above. Local `main` now starts at the fresh commit; `docs/dev-guide` keeps the old history and is not in the new repo. | `gh api` on the new repo | – |
 | ~07:16 | The developer guide (`docs/dev/`, 11 files: transport, printer, ICC, PICC, MSR, front display, platform, integration, reference, troubleshooting) added to the public repo as a new commit, files unchanged from the `docs/dev-guide` branch. | `git diff docs/dev-guide -- docs/dev` empty | – |
 
+| ~06:40 | `Makefile`: `build`, `flash-dry`, `image`, `image-rebuild`, `container-setup`, `container-build`, `container-test` (user request). No target writes to a unit. The flasher's offline tests on macOS: 32 + 20 OK. | `make -n`, `RESULTS.txt` | – |
+| ~06:45 | Artifacts copied to the Mac (`rsync -aH`), `SHA256SUMS` OK. `provision.sh flash --dry-run` on macOS: rc 0, the expected plan (slot `b`'s vbmetas not written). | dry-run log | – |
+| 05:38–05:53 | **First `provision.sh flash` on macOS**, confirmed by the user (battery above 50 % by their word; no adb to measure, so `--yes --force-low-battery`). Human entry; caught after one "still waiting" reminder. Pre-flight: unit id and 4 `checkpart` OK. `seccfgclean unlock`: wrote and verified (1 → 3). **90/90 ops verified, 2.6 GiB, one attempt, 15 min 04 s**; clean power-off. | session log, `flashed_build.json` (`device_matches_build=True`) | – |
+| ~05:55 | A short POWER press did nothing; after holding POWER the unit booted (orange state) and came up on adb as the lab image. | adb | – |
+| 05:58 | `provision.sh verify`, seconds after boot: 8 checks OK, `data_connected` and `ping` FAIL (the modem had not attached yet). Re-run 30 s later: **all 10 OK**. SIM registered (roaming), preferred APN = the entry from `carrier.json`, data connected: the `--carrier` hook is proven on a unit. | `logs/verify_*.json` | K31 |
+
 ## Next
 
 - The user runs `kit backup`, `verify-backup`, `copy`, `status`, `carrier`, then the `total3` pipeline

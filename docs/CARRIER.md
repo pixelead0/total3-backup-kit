@@ -89,8 +89,9 @@ exactly one entry, the chosen one, among those the drop lists name. From the fla
 ```
 
 Without `--carrier` the factory behaves as before (AT&T IoT). Proven by a build for a SIM of another
-carrier (one stock entry, roaming default on): the image check passed. **Not yet proven on a running unit**
-(no image built this way has been flashed and seen to attach).
+carrier (one stock entry, roaming default on): the image check passed. **Proven on a running unit
+2026-12-20**: flashed, the SIM registered (roaming), the entry is the preferred APN and mobile data
+connected (`provision.sh verify`: `data_connected` and `ping` OK).
 
 ## 6. Roaming SIMs
 
