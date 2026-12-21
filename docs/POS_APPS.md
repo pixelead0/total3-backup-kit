@@ -19,7 +19,7 @@ The factory option `--pos-app PKG:CERTFILE` (repeatable) adds the three entries 
 itself is **not** put in the image: install it with `adb install` as usual. Only its identity is.
 
 ```sh
-./provision.sh build --unit k1352-… --profile lab \
+./provision.sh build --unit k1352-… --profile lab --carrier ~/clip_units/k1352-…/carrier.json \
   --factory-arg=--pos-app --factory-arg=com.example.reader:/path/to/cert.hex
 ```
 

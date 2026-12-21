@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh: run a command of this repo inside the flasher container (setup/container/Containerfile).
 #   setup/container/run.sh ./kit setup
-#   setup/container/run.sh ./provision.sh build --unit k1352-… --profile lab --slot a
+#   setup/container/run.sh ./provision.sh build --unit k1352-… --profile lab --slot a --carrier ~/clip_units/k1352-…/carrier.json
 # For the steps that need no device: setup, 'provision.sh deps|build', the tests. USB is not passed in.
 # The container runs as you; the repo, ~/clip_units, the cache, the app key and the adb key are mounted
 # from the host, so nothing per-unit and nothing downloaded lives in the image.

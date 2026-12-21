@@ -89,15 +89,20 @@ Details and the meaning of every line: `NEW_UNIT_RUNBOOK.md`.
       `unknown-sim`, see `CARRIER.md`.
 - [ ] **B3** Power the unit off.
 
-**State of the carrier hook (2026-12-20):** the image factory does not read `carrier.json` yet. It always
-builds the AT&T IoT entry (`ott.iot.attmex.mx`). An AT&T unit needs nothing more. **Any other carrier:**
-do step E3 after the flash (or ask for the `--carrier` hook first; `CARRIER.md` §5).
+**No `carrier.json` with status `decided`, no build.** There is no default carrier: every build in Part C
+is given this unit's `carrier.json` with `--carrier`, whichever carrier it is (AT&T included);
+`provision.sh build` stops with an error without it. (Unit 2's first image was built before that check,
+without its carrier, and booted **without mobile data**: K36.)
 
 ## C. Build our image (no device, ~5–10 min)
 
 ```sh
-./provision.sh build --unit $U --profile lab --logo ~/logo.png --logo-bg '#000000'
+ls -l ~/clip_units/$U/carrier.json        # must exist (Part B); stop if it does not
+./provision.sh build --unit $U --profile lab --logo ~/logo.png --logo-bg '#000000' \
+  --carrier ~/clip_units/$U/carrier.json
 ```
+- `--carrier` is required on every build and every rebuild (also one made only to change the logo); without
+  it the build stops before doing anything.
 - What it puts together: the official AOSP 15 GSI (from the cache), this unit's own stock vendor/product/
   system_ext/dlkm partitions and its OEM POS daemon (both from its backup, checked against its own signed
   vbmeta), posrelay and the POS app (built by setup), and our policy and config files.
@@ -105,6 +110,9 @@ do step E3 after the flash (or ask for the `--carrier` hook first; `CARRIER.md` 
   **A lab image gives root to anyone with adb: a lab unit never leaves the lab.**
 - [ ] It ends without `ERROR`.
 - [ ] `~/clip_units/$U/artifacts/build.log`: the SELinux policy checks are all PASS (incl. seapp/seinfo).
+- [ ] `grep -n apns-conf ~/clip_units/$U/artifacts/build.log`: the `ok … apns-conf.xml` lines name **this
+      unit's** APN from `carrier.json`. If they name `ott.iot.attmex.mx` and the SIM is not AT&T IoT, the
+      wrong carrier file was given: check `carrier.json` (Part B) and build again.
 - [ ] Look at `~/clip_units/$U/artifacts/artifacts/logo_preview.png` (open it in any image viewer). That
       is exactly what the unit will show.
 - If it stops on a check about the unit's stock firmware (a unit with newer firmware than the ones
@@ -139,18 +147,23 @@ do step E3 after the flash (or ask for the `--carrier` hook first; `CARRIER.md` 
 - [ ] **E1** `./provision.sh verify --unit $U` (over adb, 1–3 min): boot completed, Enforcing, slot, POS
       daemons (xc-posild + posrelay), mobile data, SELinux denials summary.
 - [ ] **E2** In the POS Test app: print, chip, swipe, tap, front display.
-- [ ] **E3 Non-AT&T carrier only** (until the hook exists): add the APN by hand, as root, with the values
-      from `carrier.json` (`apn.apn`, `apn.mcc`, `apn.mnc`, `apn.type`):
+- [ ] **E3 No mobile data?** First check the build: `build.log` must show this unit's APN (Part C). An image
+      built without `--carrier` has no APN for the SIM. The fix is to rebuild with it and flash again. As a
+      stopgap until then, add the APN on the running lab unit as root (the lab `su`; `adb root` does not
+      work on this user build), with the values from `carrier.json` (`apn.carrier`, `apn.apn`, `apn.mcc`,
+      `apn.mnc`, `apn.type`, `apn.protocol`, `apn.roaming_protocol`):
   ```sh
   adb devices                                  # the unit's serial
-  adb -s SERIAL root
-  adb -s SERIAL shell content insert --uri content://telephony/carriers \
+  adb -s SERIAL shell 'su 0 content insert --uri content://telephony/carriers \
     --bind name:s:NAME --bind apn:s:APN --bind mcc:s:MCC --bind mnc:s:MNC --bind numeric:s:MCCMNC \
-    --bind type:s:TYPE --bind protocol:s:IPV4V6 --bind roaming_protocol:s:IPV4V6 --bind carrier_enabled:i:1
-  adb -s SERIAL shell content query --uri content://telephony/carriers --projection _id:apn --where "apn='APN'"
-  adb -s SERIAL shell content insert --uri content://telephony/carriers/preferapn/subId/1 --bind apn_id:i:ID   # ID = _id above
+    --bind type:s:TYPE --bind protocol:s:IPV4V6 --bind roaming_protocol:s:IPV4V6 --bind carrier_enabled:i:1'
+  adb -s SERIAL shell 'su 0 content query --uri content://telephony/carriers --where "numeric=MCCMNC" --projection _id:apn'
+  adb -s SERIAL shell 'dumpsys isub | grep "Logical SIM slot"'                # the SIM's subId (1 on unit 2)
+  adb -s SERIAL shell 'su 0 content insert --uri content://telephony/carriers/preferapn/subId/SUBID --bind apn_id:i:ID'   # ID = _id above
   ```
-  Then toggle mobile data, or reboot. The entry lives in `/data`: a flash with a data wipe removes it.
+  Data comes up within seconds (`dumpsys connectivity | grep MOBILE`). Read the rows back as root: as `shell`
+  the query says `No result found` even when the insert worked. The entry lives in `/data`: a wipe or a
+  flash with a data wipe removes it.
 
 ## F. Write it down
 
@@ -171,7 +184,7 @@ differently. Add the unit to "Known differences" below.
 | Hardware ids | var1 0x25 | var1 0x0 (rest equal) | see its TIMELINE row |
 | eMMC | `userdata` 48905 MiB | `userdata` 48865 MiB (40 MiB smaller; `mrdump`/`otp`/`flashinfo` shifted; nothing we write moves) | see its TIMELINE row |
 | seccfg as delivered | (1,0) in June | (1,0) | (1,0) |
-| Carrier | AT&T Mexico IoT, 334/070 | not AT&T (fill in from `kit carrier`) | see its TIMELINE row |
+| Carrier | AT&T Mexico IoT, 334/070 | Vialterna/OXIO SIM 334/170, `internet.oxio.com`, roaming on TELCEL 334/020 | see its TIMELINE row |
 
 Units 2 and 3 have only ever used slot `a`: every `_b` partition is all zeros. That is normal for a unit
 that never took an OTA. The backup keeps the zeros; the build makes no images for the empty slot and the

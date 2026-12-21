@@ -53,13 +53,20 @@ class E2E(unittest.TestCase):
                         CLIP_FACTORY_BUILD=fb, CLIP_PRELOADER=PRELOADER, PYTHONDONTWRITEBYTECODE="1",
                         FAKE_AUTOPOWER="1", CLIP_POLL_SECS="0.2", CLIP_USB_SYSFS=os.path.join(self.tmp, "usb"))
         os.makedirs(self.env["CLIP_USB_SYSFS"])
+        self.carrier = os.path.join(self.tmp, "carrier.json")          # a FAKE decided carrier (K37: required)
+        json.dump({"format": "clip-carrier/1", "status": "decided", "name": "Fake",
+                   "apn": {"carrier": "Fake", "mcc": "001", "mnc": "01", "apn": "fake.example", "type": "default"}},
+                  open(self.carrier, "w"))
 
     def tearDown(self):
         if os.environ.get("KEEP_TMP") != "1":
             shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def run_stage(self, *args, ok=True, gate=False):
-        cmd = [os.path.join(PROV, "provision.sh")] + list(args) + ["--yes", "--unplug-grace", "0",
+    def run_stage(self, *args, ok=True, gate=False, carrier=True):
+        args = list(args)
+        if args[:1] == ["build"] and carrier and "--carrier" not in args and not any("--carrier" in a for a in args):
+            args += ["--carrier", self.carrier]
+        cmd = [os.path.join(PROV, "provision.sh")] + args + ["--yes", "--unplug-grace", "0",
                                                                      "--wait-timeout", "25", "--slice-mib", "8"]
         if not gate:                     # gate tests exercise the battery gate; others pre-approve it
             cmd.append("--force-low-battery")
@@ -245,6 +252,22 @@ class E2E(unittest.TestCase):
         self.assertEqual(m["bcb"]["command"], "")                   # BCB cleared again by session B
         self.assertEqual(misctool.active_slot(m), "b")
         self.assertEqual(self.part("metadata"), bytes(4 * MiB))
+
+    def test_build_requires_carrier(self):
+        """K37: no default carrier. A build without a carrier file stops before the factory runs."""
+        self.prepare()
+        self.run_stage("identify")
+        self.run_stage("backup")
+        rc, out = self.run_stage("build", ok=False, carrier=False)
+        self.assertIn("build needs the unit's carrier file: --carrier", out)
+        self.assertIn("There is no default carrier", out)
+        self.assertFalse(os.path.exists(os.path.join(self.units, UID, "artifacts")))
+        rc, out = self.run_stage("build", "--carrier", os.path.join(self.tmp, "missing.json"), ok=False)
+        self.assertIn("no such file", out)
+        # the older spelling still works: --factory-arg=--carrier --factory-arg=FILE
+        self.run_stage("build", "--factory-arg=--carrier", "--factory-arg=" + self.carrier)
+        st = json.load(open(os.path.join(self.units, UID, "stages.json")))
+        self.assertEqual(st["build"]["carrier"], self.carrier)
 
     def test_dry_run_executes_nothing(self):
         self.prepare()

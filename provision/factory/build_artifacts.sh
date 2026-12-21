@@ -5,7 +5,7 @@
 # Usage:
 #   build_artifacts.sh --unit-backup DIR --profile clean|lab --out DIR   (--backup DIR is an alias;
 #                      --unit-dir DIR is accepted for the flasher, see provision/flash/FACTORY_INTERFACE.md)
-#                      [--lab-adbkey PUBKEYFILE]... [--slot a|b]
+#                      --carrier CARRIER.JSON [--lab-adbkey PUBKEYFILE]... [--slot a|b]
 #                      [--gsi-img FILE | --gsi-zip FILE] [--posrelay-dir DIR] [--app APK]
 #                      [--init-boot FILE] [--allow-cross-build-init-boot] [--keep-work]
 #                      [--logo PNG|stock [--logo-bg #RRGGBB]]
@@ -24,9 +24,9 @@
 #                  signed with the same key share one) in plat_mac_permissions.xml and a plat_seapp_contexts
 #                  line into pos_client_app.
 #                  Omitted: the image is the same as before this option existed.
-#   --carrier FILE the unit's carrier.json ('./kit carrier', format clip-carrier/1, status decided): its APN
-#                  entry, the stock entries it replaces and its data-roaming default go into the image
-#                  (docs/CARRIER.md section 5). Omitted: the AT&T IoT entry (334/070, ott.iot.attmex.mx).
+#   --carrier FILE REQUIRED. The unit's carrier.json ('./kit carrier', format clip-carrier/1, status decided):
+#                  its APN entry, the stock entries it replaces and its data-roaming default go into the image
+#                  (docs/CARRIER.md section 5). There is no default carrier (K37): without it the build stops.
 #   --gsi-img/--gsi-zip  GSI source (default: the official AOSP 15 user GSI BP1A.250405.005.C1,
 #                  $TOTAL3_CACHE/gsi/system.img, fetched and hash-checked by setup). Both profiles use the same GSI.
 #   --posrelay-dir posrelay directory (default sources/posrelay, built by setup into out/); its README.md
@@ -68,7 +68,6 @@ DEFAULT_GSI=${TOTAL3_GSI_IMG:-$CACHE/gsi/system.img}   # the official AOSP 15 GS
 KNOWN_GSI_SHA=27321f9655530f014c884a690f49a53e6f3beeda71f4f27cbc141b17a8e86954
 SEPOL=$REPO/sources/sepol
 APP_CERT_SHA256_REVIEWED=a1686241268c9ffb1994178f30093590c3343526f751aa8c7bc23b06b87ea7a6   # CN=FDPoC (app v2)
-OUR_APN='carrier_id="1915" carrier="AT&T IoT" mcc="334" mnc="070" apn="ott.iot.attmex.mx" type="default,supl,hipri,dun,ia" protocol="IPV4V6" roaming_protocol="IPV4V6"'
 LP_PARTS=(odm_dlkm product system system_dlkm system_ext vendor vendor_dlkm)   # factory (alphabetical) order
 die() { echo "ERROR: $*" >&2; exit 1; }
 log() { echo "[factory $(date -u +%H:%M:%S)] $*"; }
@@ -90,13 +89,11 @@ case "$PROFILE" in clean|lab) ;; *) die "--profile must be clean or lab";; esac
 case "$SLOT" in auto|a|b) ;; *) die "--slot must be a or b";; esac
 [ -z "$GSI_IMG" ] || [ -z "$GSI_ZIP" ] || die "give --gsi-img or --gsi-zip, not both"
 [ "$PROFILE" = lab ] || [ ${#ADBKEYS[@]} -eq 0 ] || die "--lab-adbkey is only valid with --profile lab"
-# The APN entry of the image: the AT&T IoT one, or the one in --carrier FILE (same options either way).
-APN_ARGS=(--apn "$OUR_APN" --apn-drop-carrier-id 1915 --apn-drop-numeric 334050 --apn-drop-numeric 334070)
-APN_EXPECT='{"apn": "ott.iot.attmex.mx", "carrier_id": "1915", "drop_carrier_id": ["1915"], "drop_numeric": ["334050", "334070"], "data_roaming": false}'
-if [ -n "$CARRIER" ]; then
-  [ -f "$CARRIER" ] || die "--carrier: no such file: $CARRIER (run ./kit carrier first)"
-  APN_ARGS=()
-  while IFS= read -r line; do APN_ARGS+=("$line"); done < <(python3 -I - "$CARRIER" args <<'PY'
+# The APN entry of the image: the one in --carrier FILE. No default carrier (K37).
+[ -n "$CARRIER" ] || die "--carrier CARRIER.JSON is required: the unit's carrier.json from './kit carrier' (no default carrier)"
+[ -f "$CARRIER" ] || die "--carrier: no such file: $CARRIER (run ./kit carrier first)"
+APN_ARGS=()
+while IFS= read -r line; do APN_ARGS+=("$line"); done < <(python3 -I - "$CARRIER" args <<'PY'
 import json, re, sys
 d = json.load(open(sys.argv[1]))
 def bad(why):
@@ -123,18 +120,17 @@ for x in nums: out += ["--apn-drop-numeric", x]
 if d.get("data_roaming"): out += ["--set-prop", "/system/product/etc/build.prop:ro.com.android.dataroaming=true"]
 print("\n".join(out))
 PY
-  )
-  [ ${#APN_ARGS[@]} -ge 2 ] || die "--carrier: could not read $CARRIER"
-  APN_EXPECT=$(python3 -I - "$CARRIER" expect <<'PY'
+)
+[ ${#APN_ARGS[@]} -ge 2 ] || die "--carrier: could not read $CARRIER"
+APN_EXPECT=$(python3 -I - "$CARRIER" expect <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1])); a = d["apn"]
 print(json.dumps({"apn": a["apn"], "carrier_id": a.get("carrier_id"), "drop_carrier_id": [str(x) for x in d.get("drop_carrier_id", [])],
                   "drop_numeric": sorted(set([str(x) for x in d.get("drop_numeric", [])] + [a["mcc"] + a["mnc"]])),
                   "data_roaming": bool(d.get("data_roaming"))}))
 PY
-  )
-  echo "NOTE: carrier from $CARRIER: $APN_EXPECT"
-fi
+)
+echo "NOTE: carrier from $CARRIER: $APN_EXPECT"
 [ -n "$LOGO" ] || [ "$LOGO_BG" = auto ] || die "--logo-bg needs --logo"
 if [ -n "$LOGO" ] && [ "$LOGO" != stock ]; then
   [ -f "$LOGO" ] || die "--logo $LOGO not found"; LOGO=$(cd "$(dirname "$LOGO")" && pwd)/$(basename "$LOGO")

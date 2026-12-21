@@ -384,7 +384,9 @@ def fake_factory(backup, out, slot, gsi_super, logo=None, logo_bg="auto"):
 
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "factory":
-    # fake_factory.sh --unit-dir U --backup B --out O --slot S --profile P
+    # fake_factory.sh --unit-dir U --backup B --out O --slot S --profile P --carrier C
     a = dict(zip(sys.argv[2::2], sys.argv[3::2]))
+    if not os.path.isfile(a.get("--carrier", "")):
+        sys.exit("ERROR: --carrier CARRIER.JSON is required (fake factory)")
     fake_factory(a["--backup"], a["--out"], a["--slot"], os.path.join(os.environ["FAKE_MTK_DIR"], "gsi_super.img"),
                  a.get("--logo"), a.get("--logo-bg", "auto"))

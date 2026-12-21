@@ -32,7 +32,8 @@ git clone <this repo> total3-backup-kit && cd total3-backup-kit
 ./kit carrier                      # which carrier/APN (needs the backup; adb optional)
 ./kit status                       # must say: SAFE TO MODIFY THIS UNIT: yes
 # then our image (U = the unit id from identify; the slot defaults to the unit's own active slot):
-./provision.sh build --unit $U --profile lab [--logo my.png --logo-bg '#000000']
+./provision.sh build --unit $U --profile lab --carrier ~/clip_units/$U/carrier.json [--logo my.png --logo-bg '#000000']
+#   --carrier is required: there is no default carrier (K37)
 ./provision.sh flash --unit $U --profile lab --dry-run      # read the plan, then without --dry-run
 ./provision.sh verify --unit $U
 ```
@@ -84,7 +85,8 @@ proven lab copy (0 differing files). Details: [docs/HOW_IT_WORKS.md](docs/HOW_IT
 - Offline tests: 13 carrier + 8 end-to-end (fake eMMC, real patched-mtkclient parser, real DA extension
   code) pass on Arch. Clean-room `./kit setup` in Debian 12 and Ubuntu 24.04 containers: see `docs/TIMELINE.md`.
 - `carrier --from-backup` was run on the first unit's real June 2026 dump: stock list found (4762 APNs),
-  AT&T IoT 334/070 → `ott.iot.attmex.mx`, the exact options the image factory uses today.
+  AT&T IoT 334/070 → `ott.iot.attmex.mx`. (Since K37 every build takes the unit's `carrier.json`; there is no
+  default carrier.)
 - **Not run on a device yet.** The identify/backup/restore code is the lab pipeline's code, proven on the
   first unit (identify 2026-12-18, flash sessions 2026-12-19). `restore` has **never** been run end to end
   by anyone. The preloader dump is the method that unlocked the first unit in June 2026; the kit's wrapper
