@@ -84,25 +84,31 @@ Details and the meaning of every line: `NEW_UNIT_RUNBOOK.md`.
 
 - [ ] **B1** Boot the unit (POWER). Dial `*#87233284#` (turns on adb), plug it into the box, tap **Allow** for
       the box's key.
-- [ ] **B2** `./kit carrier --unit $U`. It must end with status `decided` and write
-      `~/clip_units/$U/carrier.json`. Note the carrier name, MCC/MNC and APN. If it says `needs-choice` or
-      `unknown-sim`, see `CARRIER.md`.
+- [ ] **B2** `./kit carrier --unit $U`. It must end with status `decided` and print
+      `For the image (required): provision.sh build ... --carrier …/carrier.json`. Note the carrier name,
+      MCC/MNC and APN. `carrier.json` is written **whatever the status**: with `unknown-sim`,
+      `needs-choice` or `no-stock-entry` the file exists but no build accepts it. Then see `CARRIER.md`
+      §3–4 (no adb: give the SIM's MCC+MNC with `--numeric`; several stock APNs: choose with `--apn`) and
+      run B2 again.
 - [ ] **B3** Power the unit off.
 
 **No `carrier.json` with status `decided`, no build.** There is no default carrier: every build in Part C
-is given this unit's `carrier.json` with `--carrier`, whichever carrier it is (AT&T included);
-`provision.sh build` stops with an error without it. (Unit 2's first image was built before that check,
-without its carrier, and booted **without mobile data**: K36.)
+is given this unit's `carrier.json` with `--carrier`, whichever carrier it is (AT&T included). Without
+`--carrier`, `provision.sh build` stops before the factory runs; with a file that is not `decided`, the
+factory stops at its first check. (Unit 2's first image was built before that check, without its
+carrier, and booted **without mobile data**: K36.)
 
 ## C. Build our image (no device, ~5–10 min)
 
 ```sh
-ls -l ~/clip_units/$U/carrier.json        # must exist (Part B); stop if it does not
+grep '"status": "decided"' ~/clip_units/$U/carrier.json   # must print that line (Part B); stop if not
 ./provision.sh build --unit $U --profile lab --logo ~/logo.png --logo-bg '#000000' \
   --carrier ~/clip_units/$U/carrier.json
 ```
 - `--carrier` is required on every build and every rebuild (also one made only to change the logo); without
   it the build stops before doing anything.
+- It prints `build: carrier …/carrier.json`: that must be **this** unit's file. A file from another
+  folder gets a `NOTE: --carrier … is not this unit's own …` line: stop and check.
 - What it puts together: the official AOSP 15 GSI (from the cache), this unit's own stock vendor/product/
   system_ext/dlkm partitions and its OEM POS daemon (both from its backup, checked against its own signed
   vbmeta), posrelay and the POS app (built by setup), and our policy and config files.
@@ -148,7 +154,8 @@ ls -l ~/clip_units/$U/carrier.json        # must exist (Part B); stop if it does
       daemons (xc-posild + posrelay), mobile data, SELinux denials summary.
 - [ ] **E2** In the POS Test app: print, chip, swipe, tap, front display.
 - [ ] **E3 No mobile data?** First check the build: `build.log` must show this unit's APN (Part C). An image
-      built without `--carrier` has no APN for the SIM. The fix is to rebuild with it and flash again. As a
+      built before K37 (without `--carrier`, like unit 2's first image) or from the wrong `carrier.json`
+      has no APN for the SIM. The fix is to rebuild with this unit's `carrier.json` and flash again. As a
       stopgap until then, add the APN on the running lab unit as root (the lab `su`; `adb root` does not
       work on this user build), with the values from `carrier.json` (`apn.carrier`, `apn.apn`, `apn.mcc`,
       `apn.mnc`, `apn.type`, `apn.protocol`, `apn.roaming_protocol`):
@@ -190,7 +197,11 @@ Units 2 and 3 have only ever used slot `a`: every `_b` partition is all zeros. T
 that never took an OTA. The backup keeps the zeros; the build makes no images for the empty slot and the
 flash leaves it alone (K17, K20).
 
-**Not yet proven on any unit** (unit 2 is the first): the flasher's clean unlock from a locked (1,0)
-unit (only its read-only check has passed), a flash to slot `a`, a factory build from newer stock
-firmware, the custom logo on a real screen, and the kit's backup/verify/copy on a real unit. If one of
-these stops, that is the place to stop and ask.
+**Proven on unit 2 (2026-12-20, `TIMELINE.md`):** a factory build from newer stock firmware (preloader
+20260811), the flasher's clean unlock from a locked (1,0) unit, a flash to slot `a` (91/91 ops) and the
+boot into AOSP with adb. The kit's backup, verify-backup and copy have run on a real unit (macOS,
+2026-12-20).
+
+**Not yet proven on any unit:** an image built with `--carrier` flashed and seen to attach to mobile data
+(unit 2's data works only through the APN added at runtime, K36; its rebuild is pending), and the custom
+logo seen on a real screen (not recorded). If one of these stops, that is the place to stop and ask.

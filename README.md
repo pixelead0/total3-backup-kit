@@ -49,6 +49,8 @@ physical step, the expected output and when to stop.
 
 On a Mac: `brew install libusb android-platform-tools erofs-utils e2fsprogs lz4`, then
 `KIT_BASE_PYTHON=/path/to/a/stable/python3 ./kit setup` (no udev step; mtkclient runs through `lib/mtkp_darwin.py`). See [docs/SETUP_MACOS.md](docs/SETUP_MACOS.md).
+The image is built on Linux or in the container, from the unit folder with its `carrier.json`
+([docs/SETUP_MACOS.md](docs/SETUP_MACOS.md) §6).
 
 ## What it does and does not do
 

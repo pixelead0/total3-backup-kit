@@ -36,7 +36,8 @@ Flasher side, what each is for: `android-tools` (`lpmake`/`lpdump`/`lpunpack` bu
 What each is for: `git` (fetch the pinned mtkclient, record the kit commit), `python3` ≥ 3.9 with venv,
 `libusb` (pyusb talks to the unit through it), `usbutils` (`lsusb`, to see the USB mode by hand),
 `adb` (optional: BROM entry without a human, battery reading, carrier read), `erofs-utils` and
-`e2fsprogs` (`carrier` reads the stock APN list out of the backup's system image). `lz4` (the `lz4` tool: the offline tests build a
+`e2fsprogs` (`carrier` reads the stock APN list out of the backup's system image; every image build needs
+the `carrier.json` it writes, see §3). `lz4` (the `lz4` tool: the offline tests build a
 fake lz4 `init_boot`, and the image checks read lz4 ramdisks). Debian 12's
 erofs-utils (1.5) has no `dump.erofs --cat`; the kit falls back to `fsck.erofs --extract` there.
 
@@ -84,6 +85,11 @@ with `flasher check OK`. Steps already done are skipped, so re-running `./kit se
 - What is **not** downloaded: the OEM's POS daemon and libraries. The image factory takes them from each
   unit's own stock system image, out of that unit's backup, after checking it against the unit's signed
   vbmeta. Nothing proprietary is in the repo or in the cache.
+- What setup **cannot** prepare: the per-unit inputs of a build. Every `./provision.sh build` needs that
+  unit's complete backup (`./kit backup`) and its `carrier.json` with status `decided` (`./kit carrier`,
+  `CARRIER.md`), given as `--carrier ~/clip_units/<unit>/carrier.json`. There is **no default carrier**
+  (K37): without it the build stops before the factory runs. `flasher check OK` does not check this; the
+  order of the steps for each unit is in `EVERY_UNIT.md`.
 
 ## 4. USB access, ModemManager, brltty
 

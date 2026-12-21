@@ -43,9 +43,12 @@ Consequences for apps:
 
 ## 4. Mobile data (SIM)
 
-- The bundled SIM is an AT&T Mexico IoT SIM (MCC 334, MNC 070). The image ships the APN
-  `ott.iot.attmex.mx` (carrier id 1915, types `default,supl,hipri,dun,ia`, IPv4v6) in
-  `apns-conf.xml`, and Android selects it automatically on fresh data. **[V]**
+- The image ships one APN for the unit's SIM in `apns-conf.xml`, taken at build time from that
+  unit's `carrier.json` (`docs/CARRIER.md`; there is no default carrier). SIMs differ between units.
+  The first unit's is AT&T Mexico IoT (MCC 334, MNC 070, APN `ott.iot.attmex.mx`, carrier id 1915,
+  types `default,supl,hipri,dun,ia`, IPv4v6); with that entry in the image, Android selected it
+  automatically on fresh data. **[V]** For other carriers the image path is the same but has not yet
+  been seen to attach. **[U]**
 - Use `ConnectivityManager` / `NetworkCallback` as usual. Nothing device-specific is needed.
 
 ## 5. Wi-Fi and Bluetooth
