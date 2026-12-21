@@ -9,7 +9,8 @@ and can simply be re-run later; a wrong guess cannot be undone.
 
 ## 0. Before the unit arrives
 
-- [ ] `./kit doctor` ends with `doctor OK` (see `SETUP_LINUX.md`), and `tests/run_tests.sh` passes.
+- [ ] `./kit doctor` ends with `doctor OK` (see `SETUP_LINUX.md`; on a Mac `SETUP_MACOS.md`), and
+      `tests/run_tests.sh` passes.
 - [ ] `df -h ~/clip_units`: at least 40 GiB free. A place for the second copy has 12 GiB free: any folder outside
       `~/clip_units/<unit>/` (another disk also survives a disk failure).
 - [ ] No other mtk/provision process is running (`doctor` checks this; never stop one with a pattern,
@@ -107,7 +108,9 @@ APN `ott.iot.attmex.mx`). `docs/CARRIER.md` explains it all; the short version:
    `*#87233284#` to enable adb, plug into the box and tap **Allow** for the box's key, then
    `./kit carrier` again (it reads `gsm.sim.operator.numeric` over adb, read-only).
 3. Or pass it yourself: `./kit carrier --numeric 334xxx`.
-4. It writes `~/clip_units/<unit>/carrier.json` with status `decided` (or tells you to choose with `--apn`).
+4. It writes `~/clip_units/<unit>/carrier.json`. Only status `decided` can be built. With `unknown-sim`,
+   `needs-choice` or `no-stock-entry` the file is written too, but the build refuses it: do step 2 or 3,
+   or choose among the stock APNs with `--apn`, and run it again.
    Every image build needs this file (`provision.sh build --carrier`): there is no default carrier.
 
 ## 8. Write down what you learned (no per-unit secrets)

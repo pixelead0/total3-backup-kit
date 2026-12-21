@@ -1,16 +1,23 @@
 # Clip Total 3 provisioning: quick start
 
-One command takes a factory-stock, **locked** Clip Total 3 (Kozen K1352, MT6768, eMMC, Android 15
+`./provision.sh` takes a factory-stock, **locked** Clip Total 3 (Kozen K1352, MT6768, eMMC, Android 15
 OEM vendor, Virtual A/B) to the AOSP 15 GSI with all POS hardware, over BROM with the patched
 mtkclient. Runs on any Linux (x86_64) machine set up with `./kit setup` (repo `docs/SETUP_LINUX.md`). Only one device model is supported; the tool refuses
 anything whose BROM hwcode is not `0x707`.
 
 ```sh
-cd ~/clip_total3_backup/provision
+cd ~/total3-backup-kit              # the repo root: its ./provision.sh sets the paths and runs provision/
 ./provision.sh deps                 # once per box (may ask for sudo: udev rule, ModemManager)
-./provision.sh all --yes            # identify -> backup -> build -> flash -> verify
+./provision.sh all --yes --carrier ~/clip_units/<unit>/carrier.json   # identify -> backup -> build -> flash -> verify
 ./provision.sh flash --dry-run      # print every mtk script and command; nothing is executed
 ```
+
+**Every build needs the unit's `carrier.json`** with status `decided` (written by `./kit carrier` from
+the unit's backup, repo `docs/CARRIER.md`). There is no default carrier (K37): without `--carrier`,
+`build` stops before the factory runs. On a factory-fresh unit that file cannot exist before the backup,
+so `all` stops at `build`: run `./kit carrier --unit <unit>`, then go on stage by stage (`build --unit
+<unit> --carrier …`, `flash`, `verify`). The usual path is the kit first, then the flasher: repo
+`docs/EVERY_UNIT.md`.
 
 Every stage runs alone and resumes where it stopped: re-run the same command after any failure.
 `--yes` answers the destructive-step confirmations; without it you type `yes`.
@@ -80,13 +87,13 @@ outside the tool (fastbootd is recorded as an invalidation) makes the model stal
 
 `all` = deps, identify, backup (skipped if complete), build, flash, verify. A factory unit needs three
 plug-ins (identify, backup, flash) and possibly one POWER press at the end; a lab unit with adb needs
-none.
+none. `build` (and so `all`) needs `--carrier` with the unit's decided `carrier.json` (see the top).
 
 ## Custom boot logo (optional)
 
 ```sh
-./provision.sh build --unit <id> ... --logo ~/my_logo.png [--logo-bg '#000000']   # PNG <= 720x1600, centred
-./provision.sh build --unit <id> ... --logo stock                                  # back to the stock logo
+./provision.sh build --unit <id> --carrier <carrier.json> ... --logo ~/my_logo.png [--logo-bg '#000000']   # PNG <= 720x1600, centred
+./provision.sh build --unit <id> --carrier <carrier.json> ... --logo stock                                  # back to the stock logo
 ```
 The white "clip" screen before the Android boot animation is LK's power-on logo (entry 0 of
 `logo_<slot>`, docs/STATUS.md §3.27). `--logo` makes the factory repack the unit's own `logo_a` and
@@ -106,7 +113,8 @@ through fastbootd instead of writing super over BROM) · `--super-coverage full`
 super) · `--reboot-mode off|home|wdt` (default `off` = stock `reset`, a clean power-off; `home` and
 `wdt` are UNRELIABLE on the K1352: they powered it off, or left it in DA mode 0e8d:2001) · `--init-boot FILE` ·
 `--zero-avb-record` · `--entry human` (never use adb) · `--max-attempts N` · `--slice-mib N` ·
-`--wipe-mib N` · restore: `--keep-unlocked`, `--full`, `--with-calibration` · build: `--lab-adbkey FILE`
+`--wipe-mib N` · restore: `--keep-unlocked`, `--full`, `--with-calibration` · build: `--carrier FILE`
+(**required**: the unit's `carrier.json`, status `decided`; no default carrier), `--lab-adbkey FILE`
 (repeatable), `--factory-arg ARG`, `--logo PNG|stock`, `--logo-bg #RRGGBB` · backup: `--import DIR` (use an existing full dump of THIS unit,
 e.g. `dump_main/`; it must carry hwparam.json whose ME_ID hash equals the unit id, and the same GPT
 layout; files are copied and hash-checked, `--import-mode symlink` links instead) · `--preloader FILE`

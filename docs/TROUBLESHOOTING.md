@@ -103,3 +103,17 @@ re-read from the unit; the backup is complete.
 - `… has no AVB0 magic (and is not empty)`, `the active slot … has empty vbmeta partitions`, `seccfg`,
   `gpt` or `super.bin` problems: real damage or a misread. Do not modify the unit. Keep the files, re-run
   `./kit backup --force`, and ask.
+
+## 13. `build`: `build needs the unit's carrier file` / `the carrier is not decided`
+
+There is no default carrier (K37): every build is given the unit's `carrier.json`.
+- `build needs the unit's carrier file: --carrier …`: add `--carrier ~/clip_units/<unit>/carrier.json`
+  to the same command. If the message says `not there yet`, run `./kit carrier --unit <unit>` first (it
+  needs the unit's complete backup; §9 if it cannot read it).
+- `--carrier …: no such file`: wrong path, or the unit folder was copied without `carrier.json`. Run
+  `./kit carrier --unit <unit>` where the backup is.
+- `ERROR: --carrier …: the carrier is not decided (…)`: the file exists but `kit carrier` could not choose
+  an APN (`unknown-sim`, `needs-choice`, `no-stock-entry`). Give the SIM's MCC+MNC with `--numeric` or
+  choose among the stock APNs with `--apn` (`CARRIER.md` §3–4), then build again.
+- `give the carrier once`: both `--carrier FILE` and `--factory-arg=--carrier` were given. Keep one.
+- The image is flashed but there is no mobile data: `EVERY_UNIT.md` E3.
