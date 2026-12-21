@@ -8,8 +8,9 @@ On a fresh `/data` (every full flash wipes it) Android takes its APNs from the i
 mobile data stayed down. The fix (pipeline decision D16/D22): drop the competitors and bake exactly one
 entry: AT&T IoT, MCC 334 / MNC 070, APN `ott.iot.attmex.mx`, carrier id 1915.
 
-That entry is hardcoded in the image factory today. A unit with a SIM from another carrier would get no
-working data APN. Hence: **configurable, and auto-detected where possible.**
+At first that entry was hardcoded in the image factory, so a unit with a SIM from another carrier got no
+working data APN. Now each unit's entry is **auto-detected where possible** (`kit carrier`, §2–4) and
+**given to every build** (`--carrier`, §5). There is no default carrier (K37), AT&T included.
 
 ## 2. What "auto-detect" can and cannot do
 

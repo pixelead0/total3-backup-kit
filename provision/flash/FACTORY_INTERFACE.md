@@ -4,9 +4,14 @@ The flasher's `build` stage runs:
 
 ```
 bash provision/factory/build_artifacts.sh --unit-dir ~/clip_units/<unit> --backup ~/clip_units/<unit>/backup \
-     --out ~/clip_units/<unit>/artifacts --slot b --profile lab|clean
+     --out ~/clip_units/<unit>/artifacts --slot b --profile lab|clean --carrier ~/clip_units/<unit>/carrier.json
 ```
-(override the script path with env `CLIP_FACTORY_BUILD`). Exit 0 = artifacts ready. The backup it
+(override the script path with env `CLIP_FACTORY_BUILD`). Exit 0 = artifacts ready.
+
+`--carrier` is required (K37, no default carrier). The flasher stops before it runs the factory when
+`provision.sh build` is given no `--carrier` (or a file that does not exist); the factory stops when the
+file's format is not `clip-carrier/1` or its status is not `decided`. The build record in `stages.json`
+names the carrier file used. The backup it
 reads follows `provision/BACKUP_FORMAT.md` (written by the flasher's `backup` stage, plus
 `BACKUP_INFO` and `SHA256SUMS`).
 

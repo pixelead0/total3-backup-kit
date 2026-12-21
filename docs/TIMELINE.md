@@ -133,14 +133,19 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 | ~09:10 | **No default carrier, in code** (the user's request): `provision.sh build --carrier FILE` added and required (stops before the factory with the path of the unit's own `carrier.json`); `build_artifacts.sh` requires `--carrier`, AT&T IoT constants removed; `kit carrier` prints the new command; README, CARRIER.md, NEW_UNIT_RUNBOOK, EVERY_UNIT, provision/README, container docs aligned. New e2e test `test_build_requires_carrier`; the harness passes a fake carrier to every build. Offline tests on the lab box: kit 13 + 6 + 15 OK, flasher 32 (7 skipped) + 21 OK. | `tests/RESULTS.txt`, `provision/flash/tests/RESULTS.txt` | K37 |
 | 15:30 (clock) | The public `main` moved on (no default carrier, K36 and K37), so the branch with the Makefile targets, the Mac plus Linux guide and the macOS flash record was merged with it. Two conflicts: `docs/CARRIER.md` §5 (kept `main`'s text and the fact that an image built with `--carrier` was flashed and seen to attach on the unit flashed from macOS) and the order of these rows. The Makefile and the guide already pass the carrier with `--factory-arg=--carrier`, which `main` still accepts. | offline tests after the merge | – |
 
+## 2026-12-21
+
+| Time | Step | Evidence | Decision |
+|---|---|---|---|
+| ~01:40 | Docs aligned with K37 at the user's request ("the carrier requirements was not updated in the docs", installation steps first). Found stale: the setup guides never named the per-unit carrier input; `provision/README.md` showed `all --yes` without `--carrier` (it can only stop at `build` on a fresh unit: `carrier.json` needs the backup) and a lab-box path; `FACTORY_INTERFACE.md`'s factory command had no `--carrier`; `CARRIER.md` §1 still said the AT&T entry is hardcoded; `dev/PLATFORM.md` said every image ships the AT&T APN; `EVERY_UNIT.md` checked only that `carrier.json` exists, although `kit carrier` writes it also when undecided (`carrier.py` writes before the status check), and its "not yet proven" list predated unit 2's flash. Updated: SETUP_LINUX §2–3, SETUP_MACOS (table + new §6, build off the Mac), README (Mac), provision/README, FACTORY_INTERFACE, CARRIER §1, HOW_IT_WORKS §5, NEW_UNIT_RUNBOOK §0/§7, EVERY_UNIT B2/C/E3/proven list, TROUBLESHOOTING §13 (new: the carrier errors of `build`), dev/PLATFORM §4, "Next" below. Docs only; no code changed. | `git diff` | K37 |
+| ~03:52 | Committed and pushed to `main` **without the offline tests** (the user's decision): this Mac checkout was never set up (no `.venv/`, no mtkclient build), so `tests/run_tests.sh` stops at its first check; the change touches only `.md` files and no test reads them. | `git log` | – |
+
 ## Next
 
-- Unit `e47c…`: rebuild with `--factory-arg=--carrier --factory-arg=<unit>/carrier.json` and reflash, so the APN is in the image and survives a wipe (K36). Needs the user's confirmation (BROM session).
+- Unit `e47c…`: rebuild with `--carrier ~/clip_units/<unit>/carrier.json` and reflash, so the APN is in the image and survives a wipe (K36). Needs the user's confirmation (BROM session).
 
 - The user runs `kit backup`, `verify-backup`, `copy`, `status`, `carrier`, then the `total3` pipeline
-  (`build --slot a --logo …`, `flash --slot a`). Record the results here.
-- Wire `carrier.json` into the `total3` factory (`docs/CARRIER.md` §5): needed before a build for the
-  new carrier (or add the APN by hand on the running lab image).
+  (`build --slot a --carrier <unit>/carrier.json --logo …`, `flash --slot a`). Record the results here.
 - macOS: `identify`, `backup` and `verify-backup` are proven; `restore` is not.
 - `kit status` cannot record a copy made outside `kit copy` (the NAS copy of 2026-12-20).
 - Two factory-locked units exist with preloader build 20260811 (ids `e47c…` on the lab box, `351b…` on the Mac): the user to confirm which physical unit is which.

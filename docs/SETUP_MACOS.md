@@ -18,7 +18,7 @@ The whole route for one unit, step by step (Mac for the device, a Linux machine 
 | `verify-backup` | **proven on a unit**: 49 reads, 1.2 GiB in 4 min 53 s, 49 identical, 0 mismatch |
 | `./provision.sh flash` (writes the unit) | **proven on a unit**: 90 of 90 ops verified, 2.6 GiB in one 15 min 04 s session (clean seccfg unlock, 3 vbmeta, init_boot, `super` in 83 slices, misc, head wipes); the unit booted the image |
 | `./provision.sh verify` | **proven on a unit**: all 10 lab checks OK (run it a minute after boot: the first try, seconds after boot, failed only the two mobile-data checks) |
-| `./provision.sh build`, the flasher half of `./kit setup` | not on macOS: Linux x86_64. Build on a Linux machine or in the container (`setup/container/README.md`), then copy `artifacts/` back |
+| `./provision.sh build`, the flasher half of `./kit setup` | not on macOS: Linux x86_64. Build on a Linux machine or in the container (`setup/container/README.md`), then copy `artifacts/` back (§6) |
 | `restore` | never run end to end on any host; do not make a Mac its first run |
 
 The Linux lab box stays the reference host. `doctor` on macOS prints a WARN line with this state.
@@ -104,3 +104,21 @@ Practical notes from the first sessions:
 - Ctrl-C stops the kit and its mtkclient (read-only commands). A unit left in BROM does not charge:
   unplug it and hold POWER ~10 s.
 - Plug the unit directly into the Mac. All of `HARD_RULES.md` applies unchanged.
+
+## 6. Our image for a unit secured on the Mac
+
+The flasher does not run on macOS (no `lpmake`/`avbtool`/setools packages; the pinned NDK and SDK
+build-tools are Linux x86_64 builds). On the Mac, take the unit through `./kit carrier --unit $U`: it must
+end with status `decided` (`EVERY_UNIT.md` Part B). Its `carrier.json` lies in the unit folder next to the
+backup.
+
+Then copy the **whole** unit folder (`~/clip_units/<unit>/`: the backup with its `SHA256SUMS`, and
+`carrier.json`) to a Linux x86_64 machine or into the container (`setup/container/README.md`), check it
+there with `./kit verify-backup --unit $U --offline`, and build:
+
+```sh
+./provision.sh build --unit $U --profile lab --carrier ~/clip_units/$U/carrier.json
+```
+
+`--carrier` is required: there is no default carrier (K37). A unit folder copied without `carrier.json`
+cannot be built; run `./kit carrier --unit $U` again where the backup is.

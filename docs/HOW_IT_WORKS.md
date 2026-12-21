@@ -69,7 +69,8 @@ logged. mtkclient's `hwparam.json` / `.state` files (raw ids) are deleted after 
   logs/                         console transcripts
 ```
 `provision.sh` (the `total3` pipeline) reads `unit.json` (preloader), `stages.json` (backup done) and
-`backup/` directly, so after the kit it continues at `build`.
+`backup/` directly, so after the kit it continues at `build`. It takes `carrier.json` only when given as
+`build --carrier ~/clip_units/<unit>/carrier.json`, which is required: there is no default carrier (K37).
 
 ## 6. Why a second session for verification
 
