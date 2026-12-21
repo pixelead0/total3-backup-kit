@@ -108,6 +108,7 @@ APN `ott.iot.attmex.mx`). `docs/CARRIER.md` explains it all; the short version:
    `./kit carrier` again (it reads `gsm.sim.operator.numeric` over adb, read-only).
 3. Or pass it yourself: `./kit carrier --numeric 334xxx`.
 4. It writes `~/clip_units/<unit>/carrier.json` with status `decided` (or tells you to choose with `--apn`).
+   Every image build needs this file (`provision.sh build --carrier`): there is no default carrier.
 
 ## 8. Write down what you learned (no per-unit secrets)
 
@@ -121,5 +122,5 @@ The whole path for every unit, including build, flash and verify: **`EVERY_UNIT.
 
 The unit is secured. Changing it is the `total3` pipeline's job (`provision.sh`, which reads this same
 `~/clip_units/<unit>/` directory and skips its own backup). The carrier goes into the image build with
-`carrier.json` (see `CARRIER.md` §5 for the state of that hook). To go back to stock at any time:
+`provision.sh build --carrier ~/clip_units/<unit>/carrier.json` (required; `CARRIER.md` §5). To go back to stock at any time:
 `docs/RESTORE.md`.

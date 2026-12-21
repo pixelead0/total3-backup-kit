@@ -50,7 +50,7 @@ from abroad that roams in Mexico (for example a global IoT SIM): see §6.
 ```
 
 Decision order: `--set` (manual) > `--apn` (choose among stock entries) > a **known carrier** with a
-proven entry (today only AT&T IoT 334/070, which reproduces the factory's current options exactly) >
+proven entry (today only AT&T IoT 334/070) >
 the single default-type stock APN for that MCC+MNC (2- and 3-digit MNC forms of the same APN count as
 one; MVNO entries, which need SIM GID matching, are never chosen automatically). Otherwise the status
 says what is missing.
@@ -76,22 +76,26 @@ attach), unless you `--set type=...`. The stock type is recorded as `stock_type`
 It maps one to one onto options the factory's `build_gsi_system.sh` already has (D16 mechanism):
 `--apn 'ATTRS' --apn-drop-carrier-id N... --apn-drop-numeric MCCMNC...` (+ `--set-prop
 /system/product/etc/build.prop:ro.com.android.dataroaming=true` when `data_roaming` is true). `kit
-carrier` prints that exact option list ("factory options"). For AT&T IoT it is **identical** to what
-`build_artifacts.sh` passes today, so the image does not change (unit-tested).
+carrier` prints that exact option list ("factory options").
 
 **State of the hook (2026-12-20): wired.** `provision/factory/build_artifacts.sh --carrier FILE` reads
 `carrier.json` (format `clip-carrier/1`, status `decided`) and passes its entry, its drop lists and its
-data-roaming default to `build_gsi_system.sh` in place of the AT&T IoT constants; the image check expects
-exactly one entry, the chosen one, among those the drop lists name. From the flasher:
+data-roaming default to `build_gsi_system.sh`; the image check expects exactly one entry, the chosen one,
+among those the drop lists name. **`--carrier` is required (K37): there is no default carrier**, AT&T
+included; `provision.sh build` and `build_artifacts.sh` stop with an error without it. From the flasher:
 
 ```sh
-./provision.sh build --unit k1352-… --factory-arg=--carrier --factory-arg=$HOME/clip_units/k1352-…/carrier.json
+./provision.sh build --unit k1352-… --carrier ~/clip_units/k1352-…/carrier.json
+# the older spelling still works: --factory-arg=--carrier --factory-arg=FILE
 ```
 
-Without `--carrier` the factory behaves as before (AT&T IoT). Proven by a build for a SIM of another
-carrier (one stock entry, roaming default on): the image check passed. **Proven on a running unit
-2026-12-20**: flashed, the SIM registered (roaming), the entry is the preferred APN and mobile data
-connected (`provision.sh verify`: `data_connected` and `ping` OK).
+Before K37 a build without `--carrier` silently got the AT&T IoT entry; unit 2 was flashed with such an
+image and had no mobile data until its APN was added by hand (K36). Proven by a build for a SIM of another
+carrier (one stock entry, roaming default on): the image check passed. The `carrier.json` APN (Vialterna
+`internet.oxio.com`, roaming) was seen to attach on unit 2, added at runtime. **An image built with
+`--carrier` was proven on another running unit 2026-12-20** (the one flashed from macOS): flashed, the SIM
+registered (roaming), the entry is the preferred APN and mobile data connected (`provision.sh verify`:
+`data_connected` and `ping` OK).
 
 ## 6. Roaming SIMs
 

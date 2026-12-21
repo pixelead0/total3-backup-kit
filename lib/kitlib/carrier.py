@@ -348,8 +348,8 @@ def decide(ctx, adb, bk):
 
 
 def factory_args(out):
-    """carrier.json -> the image factory's existing build_gsi_system.sh options (D16 mechanism). For the
-    AT&T IoT SIM this is exactly what build_artifacts.sh passes today, so the image does not change."""
+    """carrier.json -> the image factory's existing build_gsi_system.sh options (D16 mechanism), as
+    build_artifacts.sh --carrier passes them (required since K37: no default carrier)."""
     if out.get("status") != "decided" or not out.get("apn"):
         raise StageError("carrier not decided (%s)" % out.get("how"))
     a = out["apn"]
@@ -427,6 +427,6 @@ def stage_carrier(ctx, unit=None):
     if out["status"] != "decided":
         c.warn("carrier not decided yet: %s" % out.get("how"))
     else:
-        c.info("For the image: provision.sh build ... --factory-arg=--carrier --factory-arg=%s"
+        c.info("For the image (required): provision.sh build ... --carrier %s"
                % (unit.p("carrier.json") if unit else os.path.join(ctx.staging, "carrier.json")))
     return unit

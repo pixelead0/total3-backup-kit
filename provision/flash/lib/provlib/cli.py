@@ -61,6 +61,9 @@ def build_parser():
                     help="flash: skip the read-only pre-flight check of the manifest's 'verify' partitions")
     ap.add_argument("--lab-adbkey", action="append", help="build: adb public key for the lab image (repeatable)")
     ap.add_argument("--factory-arg", action="append", help="build: extra argument passed to build_artifacts.sh")
+    ap.add_argument("--carrier", metavar="CARRIER.JSON",
+                    help="build: REQUIRED, the unit's carrier.json from './kit carrier' (its APN goes into the image; "
+                         "there is no default carrier)")
     ap.add_argument("--logo", metavar="PNG|stock",
                     help="build: replace the LK power-on logo (logo_a/logo_b, written by the next flash) with this "
                          "PNG (at most 720x1600; smaller is centred, no scaling); 'stock' writes the unit's own "

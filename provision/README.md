@@ -61,7 +61,7 @@ Lines starting with `>>> HUMAN:` are for the person at the bench (they are also 
 ## Partial reflash (delta)
 
 ```sh
-./provision.sh build --unit <id> ...                      # new build (may overwrite the old artifacts)
+./provision.sh build --unit <id> --carrier <carrier.json> ...   # new build (may overwrite the old artifacts)
 ./provision.sh flash --unit <id> --delta --dry-run        # what would be written
 ./provision.sh flash --unit <id> --delta [--no-wipe] --yes
 ./provision.sh flash --unit <id> --delta-from <old artifacts dir | old super.img> [--delta-verify-base]
