@@ -8,6 +8,11 @@ confirmations need one), from the repo folder. About 1.5 hours per unit: ~20 min
 **The one rule: if anything surprises you, stop and ask.** Parts A and B only read the unit and can be
 re-run any time. Part D writes it.
 
+**Open incident (2026-12-22): units 1 and 2 stopped turning on after sessions that dropped off USB; cause unknown.
+Every plug-in session (Part A too, although it only reads) uses the same entry as those sessions. Until this is
+solved: use only a unit you can afford to lose, read its real battery level over adb first (`dumpsys battery`), and
+stop at the first drop instead of retrying.**
+
 ## Where things are
 
 | What | Where | Does |
@@ -33,6 +38,11 @@ check it: `./kit verify-backup --unit $U --offline`.
 - Never stop a tool with `pkill -f`. Use `Ctrl-C`, or `kill <pid>` with the exact PID from `ps -eo pid,cmd`.
 - Never write ME_ID, SOC_ID, IMEI, IMSI, ICCID, the phone number or MACs into any repo. The unit id
   `k1352-…` is a salted hash and is fine.
+
+## If the machine is remote (SSH)
+
+Run Parts A and D inside `tmux` (`tmux new -s flash`; after a lost connection `tmux attach -t flash`), so that a
+dropped SSH connection does not end the command in the middle of a write.
 
 ## The plug-in ritual (every BROM session: identify, backup, verify-backup, flash)
 

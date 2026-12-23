@@ -621,5 +621,50 @@ class BootLogo(unittest.TestCase):
             self.assertFalse(r["ok"])                                           # never cross the slots
 
 
+
+class Interrupt(unittest.TestCase):
+    """Ctrl-C: an mtkclient still waiting for the unit must not stay behind (it would run its writes at the next
+    plug-in, 2026-12-22); one that has caught the unit in a write stage must not be killed."""
+    def interrupt(self, stage, caught, name="mtkp-fake"):
+        import subprocess
+        import types
+        from provlib import cli
+        with tempfile.TemporaryDirectory() as d:
+            p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", name], start_new_session=True)
+            try:
+                with open(os.path.join(d, "mtkp.pid"), "w") as f:
+                    f.write("%d\n" % p.pid)
+                sp, said = os.path.join(d, "status.json"), []
+                with open(sp, "w") as f:
+                    json.dump({"session_dir": d, "caught": caught}, f)
+                con = types.SimpleNamespace(status_path=sp, warn=said.append, info=said.append, human=said.append)
+                cli._on_interrupt(types.SimpleNamespace(console=con, stage=stage))
+                try:
+                    p.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    pass
+                return p.poll() is None, " ".join(said)
+            finally:
+                if p.poll() is None:
+                    p.kill()
+                p.wait()
+
+    def test_waiting_is_stopped_in_every_stage(self):
+        for stage in ("identify", "backup", "flash", "restore", "all"):
+            alive, said = self.interrupt(stage, False)
+            self.assertFalse(alive, stage)
+            self.assertIn("stopped mtkclient", said)
+
+    def test_caught_is_stopped_only_when_reading(self):
+        self.assertFalse(self.interrupt("backup", True)[0])
+        for stage in ("flash", "restore", "all"):
+            alive, said = self.interrupt(stage, True)
+            self.assertTrue(alive, stage)
+            self.assertIn("STILL RUNNING", said)
+
+    def test_another_process_with_that_pid_is_left_alone(self):
+        self.assertEqual(self.interrupt("flash", False, name="something-else"), (True, ""))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -6,9 +6,10 @@ Device entry (how the unit gets into the preloader so mtkclient can crash it to 
             VCOM' line, then runs 'adb reboot'; the unit passes through the preloader and is caught.
   fastboot  same, with 'fastboot reboot' (used after the fastbootd fallback).
   human     factory unit: OFF and unplugged -> start -> 'PLUG IN now, no buttons'.
-After a dropped session the runner relaunches at once (a self-resetting unit is caught on its next
-pass through the preloader) and prompts the human only if nothing shows up.
+After a dropped session (human entry) the runner stops and tells the human to unplug; the next attempt
+starts only after Enter (with --yes: after the unplug grace). No attempt starts next to a leftover mtkclient.
 """
+import glob
 import os
 import re
 import signal
@@ -18,7 +19,7 @@ import time
 
 from . import mtkscript
 from .common import (ADB, FASTBOOT, KNOWN_PRELOADER, MTK_PKG_ROOT, MTKP, EXPECTED_HWCODE, StageError,
-                     fmt_dur, now_iso, write_json_atomic)
+                     fmt_dur, now_iso, write_json_atomic, UNITS_ROOT)
 from .redact import MEID_LINE, redact, unit_id_from_meid
 
 RE_WAIT = re.compile(r"Waiting for PreLoader VCOM")
@@ -125,13 +126,20 @@ class Runner:
             except (OSError, subprocess.TimeoutExpired) as e:
                 self.c.warn("[runner] fastboot reboot failed: %s" % e)
             self.c.human("fastboot could not reboot the unit. Hold POWER ~10 s until off, then UNPLUG/PLUG IN.")
-        elif first_attempt:
-            self.c.human("PLUG IN the USB cable now. Do NOT press any button.")
         else:
-            self.c.info("[runner] waiting for the unit to pass through the preloader again ...")
+            self.c.human("PLUG IN the USB cable now. Do NOT press any button.")
 
     def _pre_launch(self, first_attempt):
-        if self.entry == "human" and first_attempt:
+        if self.entry == "human" and not first_attempt:
+            # A retry never starts by itself: the unit has dropped off USB, so someone has to look at it first.
+            self.c.human("The unit dropped off USB; progress is saved. UNPLUG the cable now. If the screen is on, "
+                         "hold POWER ~10 s until it goes dark, then let go. Do not plug it in or press anything "
+                         "else until told. (Ctrl-C here stops safely.)")
+            if self.yes:
+                time.sleep(self.unplug_grace)
+            elif os.isatty(0):
+                input("    (press Enter when the unit is OFF and UNPLUGGED, to try again) ")
+        elif self.entry == "human":
             msg = ("The unit must be OFF and UNPLUGGED before the BROM session starts. If the screen is on "
                    "or it is stuck, hold POWER ~10 s until it goes dark. Then UNPLUG the USB cable.")
             self.c.human(msg)
@@ -265,6 +273,23 @@ class Runner:
         self.scrub()
         return res
 
+    def check_leftover(self):
+        """Refuse to start while an mtkclient from an earlier, interrupted run is alive: it would fight over
+        the unit, or run its own script at the next plug-in (2026-12-22). Exact PIDs only."""
+        for pat in (("*", "sessions", "*", "mtkp.pid"), (".staging", "mtkp.pid"), (".staging", "*", "mtkp.pid")):
+            for path in glob.glob(os.path.join(UNITS_ROOT, *pat)):
+                try:
+                    with open(path) as f:
+                        pid = int(f.read().strip())
+                    args = subprocess.run(["ps", "-p", str(pid), "-o", "args="], stdout=subprocess.PIPE,
+                                          stderr=subprocess.DEVNULL, timeout=10).stdout.decode(errors="replace")
+                except (OSError, ValueError, subprocess.TimeoutExpired):
+                    continue
+                if "mtk" in args:
+                    raise StageError("an mtkclient from an earlier run is still alive (pid %d). Nothing was started. "
+                                     "If it is not in the middle of a write, UNPLUG the unit, run 'kill %d', then "
+                                     "re-run this command." % (pid, pid))
+
     def early_drop(self, res):
         """A drop within brownout_window s of the unit being caught, with nothing completed (no verified
         write, no finished read), that is not one of our deliberate exits."""
@@ -283,6 +308,8 @@ class Runner:
         """make_lines(n) -> script lines for attempt n ([] = nothing left).
         on_result(res) -> 'done' | 'retry' | 'abort:<why>'."""
         self.c.step("%s: BROM session (max %d attempts)" % (label, self.max_attempts))
+        if not self.dry_run:
+            self.check_leftover()
         # attempt numbers continue across runs of the same stage, so earlier logs are never overwritten
         done_before = [int(m.group(1)) for f in os.listdir(self.dir)
                        for m in [re.match(r"attempt_(\d+)\.mtks$", f)] if m]

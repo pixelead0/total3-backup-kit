@@ -1,12 +1,15 @@
 """provision.sh front end: argument parsing and stage dispatch."""
 import argparse
 import os
+import signal
+import subprocess
 import sys
+import time
 import traceback
 
 from . import stages
 from .common import (KNOWN_PRELOADER, MTK_PKG_ROOT, MTKP, UNITS_ROOT, Console, RunnerLock, StageError,
-                     makedirs_private, ts_compact)
+                     makedirs_private, read_json, ts_compact)
 from .unit import resolve
 
 STAGES = ["deps", "identify", "backup", "build", "flash", "verify", "restore", "all"]
@@ -28,6 +31,49 @@ stages (each runnable alone, each resumable; 'all' runs them in order):
   verify    lab: adb checks; clean: manual checklist
   restore   stock restore from the backup (seccfg last; --keep-unlocked to stay unlocked)
 """
+
+
+def _session_child(console):
+    """(pid, caught) of the mtkclient this run started, if it is still alive: the runner writes the pid to
+    <session_dir>/mtkp.pid and session_dir/caught into status.json. Exact PID only, never a pattern."""
+    st = read_json(console.status_path, {}) or {}
+    try:
+        with open(os.path.join(st.get("session_dir") or "", "mtkp.pid")) as f:
+            pid = int(f.read().strip())
+        args = subprocess.run(["ps", "-p", str(pid), "-o", "args="], stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, timeout=10).stdout.decode(errors="replace")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None, False
+    return (pid if "mtk" in args else None), bool(st.get("caught"))
+
+
+def _on_interrupt(ctx):
+    """Ctrl-C does not reach mtkclient (the runner starts it in its own session). Left behind, it keeps
+    waiting for the unit and would run its script, writes included, at the next plug-in (2026-12-22).
+    Still waiting for the unit, or a read-only stage: stop it. A write stage that has caught the unit: leave
+    it alone (stopping a write half-way is worse) and say so."""
+    c = ctx.console
+    pid, caught = _session_child(c)
+    if not pid:
+        return
+    if caught and ctx.stage not in ("identify", "backup"):
+        c.warn("mtkclient (pid %d) is STILL RUNNING and may be writing. Do not unplug and do not start another "
+               "command. Wait until 'ps -p %d' shows nothing, then re-run the same stage to resume." % (pid, pid))
+        return
+    try:
+        os.killpg(pid, signal.SIGTERM)
+        for _ in range(30):
+            time.sleep(0.1)
+            try:
+                os.waitpid(pid, os.WNOHANG)       # it is our child: reap it, or it stays visible as a zombie
+            except ChildProcessError:
+                pass
+            os.killpg(pid, 0)
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    c.info("[runner] stopped mtkclient (pid %d) that this run had started" % pid)
+    c.human("If the unit is plugged in: UNPLUG it and hold POWER ~10 s so it is off.")
 
 
 def build_parser():
@@ -151,6 +197,10 @@ def main(argv=None):
         return 2
     except KeyboardInterrupt:
         ctx.console.error("interrupted; progress is saved, re-run the same stage to resume")
+        try:
+            _on_interrupt(ctx)
+        except KeyboardInterrupt:
+            pass
         ctx.console.status(phase="interrupted")
         return 130
     except Exception:

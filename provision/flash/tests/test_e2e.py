@@ -269,6 +269,64 @@ class E2E(unittest.TestCase):
         st = json.load(open(os.path.join(self.units, UID, "stages.json")))
         self.assertEqual(st["build"]["carrier"], self.carrier)
 
+    def test_ctrl_c_stops_a_waiting_mtkclient(self):
+        """The whole path: provision.sh, SIGINT, no mtkclient left behind."""
+        import signal
+        import time
+        slow = os.path.join(self.tmp, "bin", "mtkp_slow")
+        with open(slow, "w") as f:
+            f.write('#!/bin/sh\nexec %s -c "import time; time.sleep(600)" mtkp-slow "$@"\n' % sys.executable)
+        os.chmod(slow, 0o755)
+        p = subprocess.Popen([os.path.join(PROV, "provision.sh"), "identify", "--yes", "--unplug-grace", "0",
+                              "--force-low-battery"], env=dict(self.env, MTKP=slow),
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        child = None
+        for _ in range(150):
+            hits = glob.glob(os.path.join(self.units, "**", "mtkp.pid"), recursive=True)
+            hits += glob.glob(os.path.join(self.units, ".staging", "**", "mtkp.pid"), recursive=True)
+            if hits and os.path.getsize(hits[0]):
+                with open(hits[0]) as f:
+                    child = int(f.read())
+                break
+            time.sleep(0.2)
+        self.assertTrue(child, "the runner never started mtkp")
+        time.sleep(0.5)
+        p.send_signal(signal.SIGINT)
+        out = p.communicate(timeout=30)[0].decode(errors="replace")
+        self.assertEqual(p.returncode, 130, out)
+        self.assertIn("stopped mtkclient (pid %d)" % child, out)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(child, 0)
+
+    def test_leftover_mtkclient_blocks_a_new_session(self):
+        """An mtkclient left by an earlier run would write at the next plug-in: refuse to start next to it."""
+        self.prepare()
+        self.run_stage("identify")
+        d = os.path.join(self.units, UID, "sessions", "flash")
+        os.makedirs(d, exist_ok=True)
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)", "mtk-left"],
+                             start_new_session=True)
+        try:
+            with open(os.path.join(d, "mtkp.pid"), "w") as f:
+                f.write("%d\n" % p.pid)
+            before = self.emmc_sha()
+            rc, out = self.run_stage("backup", ok=False)
+            self.assertIn("still alive (pid %d)" % p.pid, out)
+            self.assertIn("Nothing was started", out)
+            self.assertIsNone(p.poll(), "it must not be killed for the user")
+            self.assertEqual(before, self.emmc_sha())
+        finally:
+            p.kill()
+            p.wait()
+        self.run_stage("backup")          # the stale pid file alone does not block
+
+    def test_retry_asks_for_the_unit_again(self):
+        self.prepare(behaviour={"drops": [{"session": 2, "after_io": 20 * MiB}]})
+        self.run_stage("identify")
+        rc, out = self.run_stage("backup")
+        a = out.index("The unit dropped off USB; progress is saved. UNPLUG the cable now.")
+        self.assertGreater(out.index("PLUG IN the USB cable now", a), a)
+
     def test_build_microg_is_opt_in(self):
         """The factory gets --microg only when asked for, and once."""
         self.prepare()

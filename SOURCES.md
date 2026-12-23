@@ -16,7 +16,7 @@ When the pipeline changes one of these, re-copy it, re-run `tests/run_tests.sh`,
 | lib/kitlib/seccfg_v4.py | flash/lib/provlib/seccfg_v4.py | verbatim (also installed as mtkclient `Library/clip_seccfg_v4.py`) | ff5e94aac269c474 |
 | lib/kitlib/battery.py | flash/lib/provlib/battery.py | verbatim | 91e9645b21a152c8 |
 | lib/kitlib/redact.py | flash/lib/provlib/redact.py | verbatim | 4a387618a79a608f |
-| lib/kitlib/session.py | flash/lib/provlib/session.py | verbatim (the BROM runner) | 049609efe4f1f7fc |
+| lib/kitlib/session.py | flash/lib/provlib/session.py | identical to this repo's `provision/flash/lib/provlib/session.py`; changed here 2026-12-22 (K40), pipeline copy was 049609efe4f1f7fc | 9a6546f11ea72de6 |
 | lib/kitlib/plan.py | flash/lib/provlib/plan.py | verbatim | 3ac6426b1635b504 |
 | lib/kitlib/sparse.py | flash/lib/provlib/sparse.py | verbatim | a3ba201fb082c1bb |
 | lib/kitlib/mtkscript.py | flash/lib/provlib/mtkscript.py | verbatim (logo-aware version) | b3b57a85ee6d87f2 |

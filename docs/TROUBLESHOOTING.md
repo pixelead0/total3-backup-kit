@@ -36,10 +36,22 @@ Not an MT6768: not a Total 3. Stop.
 
 ## 5. Repeated early drops / brownout
 
+**Open incident (2026-12-22): two units stopped turning on after sessions with early drops, and unit 1 never
+recovered. The low-battery cause below is unproven. After early drops, stop: no more sessions on that unit, and
+none on another unit, until the cause is known.**
+
 Two drops within 30 s of the catch, with nothing done, stop the stage: the battery is too low for BROM.
 Charge on a good USB-C charger. A unit that shows nothing at all (no LED, no USB) after a deep discharge
 may need 1–2 hours, unplugging and replugging the charger every ~30 min; if a USB-C PD brick does
 nothing, try a plain 5 V USB-A adapter with an A-to-C cable (the first unit, 2026-12-19).
+
+Drops with a well-charged unit point at the cable or the port: another short data cable, straight into the
+machine, no hub. `sudo dmesg -T | grep -i usb | tail` shows the kernel's side (`error -71` = a bad link).
+
+**After Ctrl-C, before you plug the unit in again:** `ps -eo pid,etime,cmd | grep -i '[m]tk'` must print nothing.
+Before the 2026-12-22 fix `./provision.sh` left its mtkclient waiting, and at the next plug-in that would run its
+script, writes included. Stop a leftover that is still waiting with `kill <pid>` (that exact number). Never kill one
+that is writing.
 
 ## 6. After a session the unit does not boot / stays dark
 
