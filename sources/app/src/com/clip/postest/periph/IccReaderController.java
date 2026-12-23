@@ -14,6 +14,8 @@ import com.clip.postest.posil.PosilCodec;
 import com.clip.postest.util.Bg;
 import com.clip.postest.util.LogView;
 import com.clip.postest.util.Ui;
+import com.clip.postest.util.ToolPanel;
+import com.clip.postest.util.I18n;
 
 import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
@@ -44,22 +46,27 @@ public class IccReaderController {
     public IccReaderController(Activity a) { this.act = a; }
 
     public View createView(Context ctx) {
-        LinearLayout root = Ui.col(ctx);
-        root.addView(Ui.label(ctx, "CONTACT CHIP (ICC)  -  POSIL via /dev/socket/" + PosLink.SOCKET_NAME));
+        ToolPanel p = new ToolPanel(ctx, "chip",
+                I18n.t("Chip", "Chip"),
+                I18n.t("Ranura de tarjetas con chip (lado del cliente).", "Chip card slot (customer side)."),
+                I18n.t("Inserta la tarjeta con el chip hacia arriba y pulsa \"Leer chip\".", "Insert the card chip side up and press \"Read chip\"."));
         summary = Ui.summary(ctx);
-        summary.setText("insert a chip card into the customer slot, then tap Read chip");
-        root.addView(summary);
-        explicitParams = Ui.check(ctx, "slot params: 0x41 9600 baud + 0x42 5 V (off = OEM default [00])", false);
-        root.addView(explicitParams);
-        root.addView(Ui.weighted(ctx,
-                Ui.button(ctx, "Read chip (slot 0)", v -> run(this::readChip)),
-                Ui.button(ctx, "Stop", v -> { stop = true; log.log("stop requested"); })));
-        root.addView(Ui.weighted(ctx,
-                Ui.button(ctx, "Probe SAM slots 1.." + IccProto.SAM_PROBE_MAX + " (detect only)", v -> run(this::probeSams))));
+        summary.setText("");
+        p.detail(summary);
+        p.mainRow(Ui.primary(ctx, I18n.t("Leer chip", "Read chip"), v -> run(this::readChip)),
+                Ui.button(ctx, I18n.t("Detener", "Stop"), v -> { stop = true; log.log("stop requested"); }));
+        explicitParams = Ui.check(ctx, I18n.t("Parámetros explícitos de ranura: 9600 baudios, 5 V (apagado = valores del fabricante)",
+                "Explicit slot parameters: 9600 baud, 5 V (off = OEM default)"), false);
+        p.advanced(explicitParams,
+                Ui.button(ctx, I18n.t("Buscar módulos SAM (ranuras 1..", "Probe SAM slots (1..") + IccProto.SAM_PROBE_MAX
+                        + I18n.t(", solo detectar)", ", detect only)"), v -> run(this::probeSams)));
         log = new LogView(ctx, TAG);
-        Ui.addLog(root, ctx, log);
-        return root;
+        p.logSection(log.view(), log::clear);
+        return p.view();
     }
+
+    /** Guided test entry: read the chip in slot 0. */
+    public void startRead() { run(this::readChip); }
 
     private void run(Runnable r) {
         stop = false;
@@ -75,13 +82,14 @@ public class IccReaderController {
     }
 
     private void readChip() {
+        com.clip.postest.util.Help.say("Inserte la tarjeta", "Insert your card", "En la ranura, con el chip hacia arriba.", "In the slot, chip side up.", com.clip.postest.util.Theme.ACCENT);
         boolean selected = false;
         try {
             log.log("SCREEN_STATE[1,1] -> " + link.beginSession(TAG));
             byte[] sel = slot0Payload();
             PosilCodec.Rsp s = link.iccSelectSlot(sel);
             log.log("ICCARD_SELECT_SLOT [" + PosilCodec.hex(sel) + "] -> " + s.summary());
-            if (!s.ok()) { setSummary("SELECT_SLOT failed: " + s.summary()); return; }
+            if (!s.ok()) { setSummary("SELECT_SLOT failed: " + s.summary()); com.clip.postest.util.Results.outcome("chip", com.clip.postest.util.Results.Kind.FAIL, "No se pudo activar la ranura del chip.", "Could not select the chip slot."); return; }
             selected = true;
 
             setSummary("waiting for a card in slot 0 ...");
@@ -96,6 +104,7 @@ public class IccReaderController {
             }
             if (!present) {
                 setSummary(stop ? "stopped" : "no card in slot 0 within " + DETECT_WINDOW_MS / 1000 + " s");
+                if (!stop) com.clip.postest.util.Results.outcome("chip", com.clip.postest.util.Results.Kind.FAIL, "No se detectó ninguna tarjeta en la ranura en 30 s. Insértala con el chip hacia arriba.", "No card detected in the slot in 30 s. Insert it chip side up.");
                 return;
             }
 
@@ -103,6 +112,7 @@ public class IccReaderController {
             if (!o.ok() || o.data == null || o.data.length == 0) {
                 log.log("ICCARD_OPEN (power-up) -> " + o.summary());
                 setSummary("power-up failed: " + o.summary());
+                com.clip.postest.util.Results.outcome("chip", com.clip.postest.util.Results.Kind.FAIL, "La tarjeta está, pero el chip no respondió al encenderse.", "A card is there, but the chip did not answer at power-up.");
                 return;
             }
             String atr = PosilCodec.hex(o.data);
@@ -139,11 +149,13 @@ public class IccReaderController {
                 }
             }
             setSummary(sum.toString());
+            com.clip.postest.util.Results.outcome("chip", com.clip.postest.util.Results.Kind.OK, "Chip leído: respondió al encenderse (ATR) y a las consultas.", "Chip read: it answered at power-up (ATR) and to queries.");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Exception e) {
             log.log("ERR " + e.getMessage());
             setSummary("error: " + e.getMessage());
+            com.clip.postest.util.Results.outcome("chip", com.clip.postest.util.Results.Kind.FAIL, "Error al leer el chip.", "Error reading the chip.");
         } finally {
             if (selected) {
                 try { log.log("ICCARD_CLOSE (power-down) -> " + link.iccClose().summary()); }

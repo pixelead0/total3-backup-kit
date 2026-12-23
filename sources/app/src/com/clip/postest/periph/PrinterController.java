@@ -19,6 +19,8 @@ import com.clip.postest.posil.PrinterProto;
 import com.clip.postest.util.Bg;
 import com.clip.postest.util.LogView;
 import com.clip.postest.util.Ui;
+import com.clip.postest.util.ToolPanel;
+import com.clip.postest.util.I18n;
 
 import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -48,22 +50,30 @@ public class PrinterController implements PosLink.EventListener {
     public PrinterController(Activity a) { this.act = a; }
 
     public View createView(Context ctx) {
-        LinearLayout root = Ui.col(ctx);
-        root.addView(Ui.label(ctx, "THERMAL PRINTER  -  POSIL via /dev/socket/" + PosLink.SOCKET_NAME));
+        ToolPanel p = new ToolPanel(ctx, "printer",
+                I18n.t("Impresora", "Printer"),
+                I18n.t("La impresora térmica de recibos.", "The thermal receipt printer."),
+                I18n.t("Pon papel y pulsa \"Revisar impresora\".", "Load paper and press \"Check printer\"."));
         summary = Ui.summary(ctx);
-        summary.setText("paper: ?   temperature: ?   (tap Check)");
-        root.addView(summary);
-        root.addView(Ui.weighted(ctx,
-                Ui.button(ctx, "Check", v -> run(this::check)),
-                Ui.button(ctx, "Params (defaults)", v -> run(this::applyParams))));
-        root.addView(Ui.weighted(ctx,
-                Ui.button(ctx, "HACK THE PLANET", v -> run(this::printReceipt)),
-                Ui.button(ctx, "Feed " + FEED_BUTTON_DOTS + " dots", v -> run(this::feed))));
+        summary.setText("paper: ?   temperature: ?");
+        p.detail(summary);
+        p.root.addView(Ui.primary(ctx, I18n.t("Revisar impresora", "Check printer"), v -> run(this::check)));
+        p.section(I18n.t("IMPRIMIR", "PRINT"));
+        p.root.addView(Ui.weighted(ctx,
+                Ui.button(ctx, I18n.t("Recibo de prueba", "Test receipt"), v -> run(this::printReceipt)),
+                Ui.button(ctx, I18n.t("Avanzar papel", "Feed paper"), v -> run(this::feed))));
+        p.advanced(Ui.button(ctx, I18n.t("Aplicar parámetros por defecto", "Apply default parameters"), v -> run(this::applyParams)));
         log = new LogView(ctx, TAG);
-        Ui.addLog(root, ctx, log);
+        p.logSection(log.view(), log::clear);
         link.addEventListener(this);
-        return root;
+        return p.view();
     }
+
+    /** Guided test entry: PRINTER_CHECK (paper, temperature, ready). */
+    public void quickCheck() { run(this::check); }
+
+    /** Guided test entry: the test receipt. */
+    public void quickPrint() { run(this::printReceipt); }
 
     private void run(Runnable r) {
         if (!worker.tryRun(() -> {
@@ -97,6 +107,7 @@ public class PrinterController implements PosLink.EventListener {
             if (!r.ok()) {
                 log.log("PRINTER_CHECK failed: " + r.summary() + " -> " + PrinterProto.codeName(r.code));
                 setSummary("PRINTER_CHECK failed: " + (r.error != 0 ? PosilConst.errorName(r.error) : PrinterProto.codeName(r.code)));
+                com.clip.postest.util.Results.outcome("printer", com.clip.postest.util.Results.Kind.FAIL, "No se pudo consultar la impresora.", "Could not query the printer.");
                 return null;
             }
             PrinterProto.Status s = PrinterProto.decodeStatus(r.data);
@@ -105,10 +116,13 @@ public class PrinterController implements PosLink.EventListener {
             setSummary("paper: " + s.paperText() + "\ntemperature: " + s.tempText()
                     + "\nprinter: type " + s.type + (s.name != null ? " '" + s.name + "'" : "") + "  " + s.pixelX + " x " + s.pixelYText()
                     + (block != null ? "\n=> printing BLOCKED: " + block : "\n=> ready to print"));
+            if (block != null) com.clip.postest.util.Results.outcome("printer", com.clip.postest.util.Results.Kind.FAIL, "La impresora no puede imprimir: " + block, "The printer cannot print: " + block);
+            else com.clip.postest.util.Results.outcome("printer", com.clip.postest.util.Results.Kind.OK, "Impresora lista: hay papel y la temperatura es normal.", "Printer ready: paper present and temperature normal.");
             return s;
         } catch (Exception e) {
             log.log("PRINTER_CHECK ERR " + e.getMessage());
             setSummary("PRINTER_CHECK error: " + e.getMessage());
+            com.clip.postest.util.Results.outcome("printer", com.clip.postest.util.Results.Kind.FAIL, "Error al consultar la impresora.", "Error querying the printer.");
             return null;
         }
     }
@@ -147,9 +161,10 @@ public class PrinterController implements PosLink.EventListener {
 
     private void printJob() {
         PrinterProto.Status s = check();
+        com.clip.postest.util.Help.say("Imprimiendo", "Printing", "Espere el recibo.", "Please wait for the receipt.", com.clip.postest.util.Theme.ACCENT);
         if (s != null) {
             String block = s.blockReason();
-            if (block != null) { log.log("NOT printing: " + block); return; }
+            if (block != null) { log.log("NOT printing: " + block); com.clip.postest.util.Results.outcome("printer", com.clip.postest.util.Results.Kind.FAIL, "No se imprime: " + block, "Not printing: " + block); return; }
         } else {
             log.log("printer status unknown - trying to print anyway");
         }
@@ -180,6 +195,7 @@ public class PrinterController implements PosLink.EventListener {
                 } catch (Exception e) {
                     log.log("PRINTER_PRINT " + idx + "/" + total + " ERR " + e.getMessage());
                     setSummary("print FAILED at chunk " + idx + ": " + e.getMessage());
+                    com.clip.postest.util.Results.outcome("printer", com.clip.postest.util.Results.Kind.FAIL, "La impresión falló a mitad del trabajo.", "Printing failed part-way.");
                     return;
                 }
                 if (r.error != 0) {
@@ -189,6 +205,7 @@ public class PrinterController implements PosLink.EventListener {
                     int[] res = drain(q, okRets);
                     setSummary("print FAILED at chunk " + idx + ": " + PosilConst.errorName(r.error)
                             + (res[1] != 0 ? " / " + PrinterProto.codeName(res[1]) : ""));
+                    com.clip.postest.util.Results.outcome("printer", com.clip.postest.util.Results.Kind.FAIL, "La impresora rechazó el trabajo.", "The printer rejected the job.");
                     return;
                 }
                 if (idx == 0 || idx == total - 1 || idx % 5 == 0) log.log("chunk " + (idx + 1) + "/" + total + " (" + c.length + " B) sent");
@@ -211,9 +228,11 @@ public class PrinterController implements PosLink.EventListener {
             if (okRets >= need) {
                 log.log("print DONE: " + okRets + " PRINT_RET ok events for " + total + " chunks");
                 setSummary("last job: OK (" + total + " chunks, " + okRets + " PRINT_RET)");
+                com.clip.postest.util.Results.outcome("printer", com.clip.postest.util.Results.Kind.OK, "Recibo enviado e impreso. Revisa que salió completo y legible.", "Receipt sent and printed. Check that it came out complete and readable.");
             } else {
                 log.log("all chunks accepted, but only " + okRets + "/" + need + " PRINT_RET events before timeout");
                 setSummary("last job: chunks accepted; completion events " + okRets + "/" + need + " (check the paper)");
+                com.clip.postest.util.Results.outcome("printer", com.clip.postest.util.Results.Kind.FAIL, "La impresora aceptó el trabajo pero no confirmó que terminara. Revisa el papel.", "The printer accepted the job but did not confirm it finished. Check the paper.");
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -246,6 +265,7 @@ public class PrinterController implements PosLink.EventListener {
     private void finishWithError(int code, int idx, int total) {
         String name = code == ERR_INPIN ? "refused: PIN entry active (4099)" : PrinterProto.codeName(code);
         log.log("print ABORTED after chunk " + idx + "/" + total + ": " + name);
+        com.clip.postest.util.Results.outcome("printer", com.clip.postest.util.Results.Kind.FAIL, code == PrinterProto.RSP_NOPAPER ? "Sin papel en la impresora." : code == PrinterProto.RSP_OVERHEAT ? "La impresora está demasiado caliente." : "La impresión se interrumpió: " + name, code == PrinterProto.RSP_NOPAPER ? "Out of paper." : code == PrinterProto.RSP_OVERHEAT ? "The printer is too hot." : "Printing was interrupted: " + name);
         setSummary("last job: " + name + (code == PrinterProto.RSP_NOPAPER ? "\npaper: NO PAPER" : "")
                 + (code == PrinterProto.RSP_OVERHEAT ? "\ntemperature: OVERHEAT" : ""));
     }

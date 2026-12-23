@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.clip.postest"
-    android:versionCode="3"
-    android:versionName="3.0-posrelay">
+    android:versionCode="4"
+    android:versionName="3.1-posrelay">
 
     <!-- targetSdk 29 kept on purpose: legacy external storage for the camera JPEGs, and the same
          untrusted_app_29 / seapp_contexts routing the SELinux workstream targets (name=com.clip.postest). -->
@@ -24,7 +24,9 @@
            - front display: /dev/xcspilcm written directly, allowed by its SELinux label. -->
 
     <application
+        android:icon="@mipmap/ic_launcher"
         android:label="POS Test (AOSP v2)"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:requestLegacyExternalStorage="true">
         <activity
             android:name=".MainActivity"

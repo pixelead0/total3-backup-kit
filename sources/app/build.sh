@@ -22,7 +22,9 @@ echo "[0/8] host unit tests (pure-Java POSIL codec, no android.jar)"
 tail -n 1 "$OUT/hosttest.log"
 
 echo "[1/8] aapt2 link (manifest -> base.apk)"
-aapt2 link --manifest AndroidManifest.xml -I "$ANDROID_JAR" \
+rm -rf "$OUT/res.zip"
+aapt2 compile --dir res -o "$OUT/res.zip"
+aapt2 link --manifest AndroidManifest.xml -I "$ANDROID_JAR" "$OUT/res.zip" \
   --min-sdk-version 24 --target-sdk-version 29 -o "$OUT/base.apk"
 
 echo "[2/8] javac (app only, against android.jar)"

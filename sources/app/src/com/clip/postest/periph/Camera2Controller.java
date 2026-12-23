@@ -30,6 +30,8 @@ import android.widget.TextView;
 
 import com.clip.postest.util.Bg;
 import com.clip.postest.util.Ui;
+import com.clip.postest.util.ToolPanel;
+import com.clip.postest.util.I18n;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -52,6 +54,8 @@ public class Camera2Controller {
     private String selectedId;
     private String torchId;
     private boolean torchOn;
+    private boolean torchViaSession;                     // torch driven by the open preview session
+    private volatile CaptureRequest.Builder previewReq;  // repeating preview request of the open session
 
     private HandlerThread thread;
     private Handler bg;
@@ -66,28 +70,30 @@ public class Camera2Controller {
     public View createView(Context ctx) {
         cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
 
-        LinearLayout root = Ui.col(ctx);
-        root.addView(Ui.label(ctx, "CAMERA  —  Camera2 (preview / capture / torch)"));
+        ToolPanel p = new ToolPanel(ctx, "camera",
+                I18n.t("Cámara", "Camera"),
+                I18n.t("Cámara trasera con flash y cámara frontal.", "Rear camera with flash, and front camera."),
+                I18n.t("Elige la cámara y pulsa \"Abrir\": verás la imagen en vivo.", "Pick a camera and press \"Open\": you will see the live image."));
+        p.root.removeViewAt(2);    // no pass/fail outcome for the camera: the preview is the answer
 
         spinner = new Spinner(ctx);
         List<String> labels = enumerate();
         ArrayAdapter<String> ad = new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_dropdown_item, labels);
         spinner.setAdapter(ad);
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
+            @Override public void onItemSelected(AdapterView<?> pa, View v, int pos, long id) {
                 if (pos < ids.size()) selectedId = ids.get(pos);
             }
-            @Override public void onNothingSelected(AdapterView<?> p) {}
+            @Override public void onNothingSelected(AdapterView<?> pa) {}
         });
         if (!ids.isEmpty()) selectedId = ids.get(0);
-        root.addView(spinner);
+        p.root.addView(spinner);
 
-        LinearLayout r1 = Ui.row(ctx);
-        r1.addView(Ui.button(ctx, "Open", v -> openSelected()));
-        r1.addView(Ui.button(ctx, "Capture", v -> capture()));
-        r1.addView(Ui.button(ctx, "Torch", v -> toggleTorch()));
-        r1.addView(Ui.button(ctx, "Close", v -> closeCamera()));
-        root.addView(r1);
+        p.root.addView(Ui.primary(ctx, I18n.t("Abrir cámara", "Open camera"), v -> openSelected()));
+        p.root.addView(Ui.weighted(ctx,
+                Ui.button(ctx, I18n.t("Capturar foto", "Take photo"), v -> capture()),
+                Ui.button(ctx, I18n.t("Linterna", "Torch"), v -> toggleTorch()),
+                Ui.button(ctx, I18n.t("Cerrar", "Close"), v -> closeCamera())));
 
         texture = new TextureView(ctx);
         texture.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
@@ -96,14 +102,18 @@ public class Camera2Controller {
             @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { surfaceReady = false; return true; }
             @Override public void onSurfaceTextureUpdated(SurfaceTexture s) {}
         });
-        root.addView(texture, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 2f));
+        android.widget.FrameLayout previewBox = new android.widget.FrameLayout(ctx);
+        previewBox.setBackground(com.clip.postest.util.Theme.box(ctx, 0xFF000000, 14, 0));
+        previewBox.addView(texture, new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+        p.root.addView(previewBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                com.clip.postest.util.Theme.dp(ctx, 340)));
 
         status = Ui.status(ctx);
-        root.addView(Ui.scroll(ctx, status), new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        p.logSection(status, () -> status.setText(""));
 
         startBg();
-        return root;
+        return p.view();
     }
 
     private List<String> enumerate() {
@@ -147,6 +157,7 @@ public class Camera2Controller {
         }
         if (!surfaceReady || texture.getSurfaceTexture() == null) { log("preview surface not ready yet, try again"); return; }
         closeCamera();
+        showPreview(true);
         try {
             choosePreviewSize(selectedId);
             SurfaceTexture st = texture.getSurfaceTexture();
@@ -195,6 +206,7 @@ public class Camera2Controller {
             if (jpegReader != null) outs.add(jpegReader.getSurface());
             final CaptureRequest.Builder b = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
             b.addTarget(preview);
+            previewReq = b;
             device.createCaptureSession(outs, new CameraCaptureSession.StateCallback() {
                 @Override public void onConfigured(CameraCaptureSession s) {
                     session = s;
@@ -243,19 +255,41 @@ public class Camera2Controller {
         }
     };
 
+    /**
+     * Torch. While the camera is open, Android refuses CameraManager.setTorchMode() for it (CAMERA_IN_USE), so
+     * with the flash camera open the torch is driven through the preview session (FLASH_MODE_TORCH). With the
+     * camera closed, or another camera open, it falls back to setTorchMode(). The state flips only on success.
+     */
     private void toggleTorch() {
         if (torchId == null) { log("no camera with flash"); return; }
+        boolean want = !torchOn;
         try {
-            torchOn = !torchOn;
-            cm.setTorchMode(torchId, torchOn);
-            log("torch " + (torchOn ? "ON" : "OFF") + " (cam " + torchId + ")");
+            CaptureRequest.Builder b = previewReq;
+            if (device != null && session != null && b != null && torchId.equals(selectedId)) {
+                b.set(CaptureRequest.FLASH_MODE, want ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
+                session.setRepeatingRequest(b.build(), null, bg);
+                torchViaSession = true;
+            } else {
+                cm.setTorchMode(torchId, want);
+                torchViaSession = false;
+            }
+            torchOn = want;
+            log("torch " + (want ? "ON" : "OFF") + " (cam " + torchId + (torchViaSession ? ", via the open session" : "") + ")");
         } catch (Throwable t) { log("torch ERR " + t); }
     }
 
     private void closeCamera() {
+        if (torchViaSession) { torchOn = false; torchViaSession = false; }   // closing the session turns that torch off
+        previewReq = null;
         try { if (session != null) { session.close(); session = null; } } catch (Throwable ignore) {}
         try { if (device != null) { device.close(); device = null; } } catch (Throwable ignore) {}
         try { if (jpegReader != null) { jpegReader.close(); jpegReader = null; } } catch (Throwable ignore) {}
+        showPreview(false);
+    }
+
+    /** The TextureView keeps its last frame after the camera closes: hide it so the black box behind shows. */
+    private void showPreview(boolean on) {
+        Bg.post(() -> { if (texture != null) texture.setVisibility(on ? View.VISIBLE : View.INVISIBLE); });
     }
 
     private void log(String s) {

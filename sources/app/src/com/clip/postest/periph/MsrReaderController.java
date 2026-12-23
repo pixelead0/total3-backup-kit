@@ -13,6 +13,8 @@ import com.clip.postest.posil.PosilConst;
 import com.clip.postest.util.Bg;
 import com.clip.postest.util.LogView;
 import com.clip.postest.util.Ui;
+import com.clip.postest.util.ToolPanel;
+import com.clip.postest.util.I18n;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -46,20 +48,23 @@ public class MsrReaderController implements PosLink.EventListener {
     public MsrReaderController(Activity a) { this.act = a; }
 
     public View createView(Context ctx) {
-        LinearLayout root = Ui.col(ctx);
-        root.addView(Ui.label(ctx, "MAGSTRIPE (MSR)  -  POSIL via /dev/socket/" + PosLink.SOCKET_NAME
-                + "\nmasked display only (PAN first 6 + last 4); logs carry lengths only"));
+        ToolPanel p = new ToolPanel(ctx, "swipe",
+                I18n.t("Banda magnética", "Magstripe"),
+                I18n.t("Lector de tarjetas de banda. Solo se muestran datos enmascarados.", "Magstripe reader. Only masked data is shown."),
+                I18n.t("Pulsa \"Deslizar tarjeta\" y pasa la tarjeta en 30 s.", "Press \"Swipe card\" and swipe within 30 s."));
         summary = Ui.summary(ctx);
-        summary.setText("tap Swipe card, then swipe within 30 s");
-        root.addView(summary);
-        root.addView(Ui.weighted(ctx,
-                Ui.button(ctx, "Swipe card", v -> start()),
-                Ui.button(ctx, "Stop", v -> { stop = true; log.log("stop requested"); })));
+        summary.setText("");
+        p.detail(summary);
+        p.mainRow(Ui.primary(ctx, I18n.t("Deslizar tarjeta", "Swipe card"), v -> start()),
+                Ui.button(ctx, I18n.t("Detener", "Stop"), v -> { stop = true; log.log("stop requested"); }));
         log = new LogView(ctx, TAG);
-        Ui.addLog(root, ctx, log);
+        p.logSection(log.view(), log::clear);
         link.addEventListener(this);
-        return root;
+        return p.view();
     }
+
+    /** Guided test entry: arm the reader for a swipe. */
+    public void startSwipe() { start(); }
 
     /** Reader thread: only queue the payload, never log it. */
     @Override
@@ -78,6 +83,7 @@ public class MsrReaderController implements PosLink.EventListener {
     }
 
     private void swipe() {
+        com.clip.postest.util.Help.say("Deslice la tarjeta", "Swipe your card", "De un solo movimiento, antes de 30 segundos.", "In one smooth motion, within 30 seconds.", com.clip.postest.util.Theme.ACCENT);
         LinkedBlockingQueue<PosilCodec.Rsp> q = new LinkedBlockingQueue<>();
         swipes = q;
         boolean opened = false;
@@ -86,7 +92,7 @@ public class MsrReaderController implements PosLink.EventListener {
             log.log("SCREEN_STATE[1,1] -> " + link.beginSession(TAG));
             PosilCodec.Rsp o = link.msrOpen();             // void reply: judge by error only
             log.log("MAGCARD_OPEN -> " + o.summary());
-            if (o.error != 0) { setSummary("MAGCARD_OPEN failed: " + PosilConst.errorName(o.error)); return; }
+            if (o.error != 0) { setSummary("MAGCARD_OPEN failed: " + PosilConst.errorName(o.error)); com.clip.postest.util.Results.outcome("swipe", com.clip.postest.util.Results.Kind.FAIL, "El lector de banda no se pudo activar.", "The magstripe reader could not be started."); return; }
             opened = true;
             setSummary("swipe a card now ...");
 
@@ -117,6 +123,7 @@ public class MsrReaderController implements PosLink.EventListener {
             }
             if (data == null) {
                 setSummary(stop ? "stopped" : "no swipe within " + SWIPE_WINDOW_MS / 1000 + " s");
+                if (!stop) com.clip.postest.util.Results.outcome("swipe", com.clip.postest.util.Results.Kind.FAIL, "No se recibió ningún deslizamiento en 30 s. Desliza la tarjeta de un solo movimiento.", "No swipe received in 30 s. Swipe the card in one smooth motion.");
                 return;
             }
             MsrProto.Summary s = MsrProto.summarize(data, true);   // zeroes `data`
@@ -125,11 +132,14 @@ public class MsrReaderController implements PosLink.EventListener {
             for (String line : s.lines()) ui.append('\n').append(line);
             if (!s.anyTrack()) ui.append("\nno track TLVs found (").append(s.totalLen).append(" bytes, format unknown)");
             setSummary(ui.toString());
+            if (s.anyTrack()) com.clip.postest.util.Results.outcome("swipe", com.clip.postest.util.Results.Kind.OK, "Deslizamiento leído: se recibieron datos de la banda.", "Swipe read: magstripe data received.");
+            else com.clip.postest.util.Results.outcome("swipe", com.clip.postest.util.Results.Kind.FAIL, "Se recibió algo, pero sin datos de banda reconocibles.", "Something was received, but no recognisable track data.");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (Exception e) {
             log.log("ERR " + e.getMessage());
             setSummary("error: " + e.getMessage());
+            com.clip.postest.util.Results.outcome("swipe", com.clip.postest.util.Results.Kind.FAIL, "Error al leer la banda.", "Error reading the stripe.");
         } finally {
             swipes = null;
             PosilCodec.Rsp left;

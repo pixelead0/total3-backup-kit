@@ -19,10 +19,28 @@ public final class LogView {
         this.view = Ui.status(c);
     }
 
+    private static final java.util.ArrayDeque<String> RECENT = new java.util.ArrayDeque<>();
+
+    /** Last lines logged by any panel (same log-safe text as the logs), for the guided test's live result. */
+    public static synchronized String recent(int n) {
+        StringBuilder sb = new StringBuilder();
+        java.util.Iterator<String> it = RECENT.descendingIterator();
+        for (int i = 0; i < n && it.hasNext(); i++) sb.append(sb.length() == 0 ? "" : "\n").append(it.next());
+        return sb.toString();
+    }
+
+    public static synchronized void clearRecent() { RECENT.clear(); }
+
+    private static synchronized void remember(String s) {
+        RECENT.addLast(s.length() > 400 ? s.substring(0, 400) + "..." : s);
+        while (RECENT.size() > 300) RECENT.removeFirst();
+    }
+
     public TextView view() { return view; }
 
     public void log(String s) {
         Log.i(tag, s);
+        remember(s);
         final String line = s;
         Bg.post(() -> {
             CharSequence old = view.getText();

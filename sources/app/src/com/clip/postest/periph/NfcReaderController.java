@@ -13,6 +13,8 @@ import com.clip.postest.posil.PosilCodec;
 import com.clip.postest.util.Bg;
 import com.clip.postest.util.LogView;
 import com.clip.postest.util.Ui;
+import com.clip.postest.util.ToolPanel;
+import com.clip.postest.util.I18n;
 
 import java.util.HashSet;
 import java.util.List;
@@ -40,23 +42,29 @@ public class NfcReaderController {
     public NfcReaderController(Activity a) { this.act = a; }
 
     public View createView(Context ctx) {
-        LinearLayout root = Ui.col(ctx);
-        root.addView(Ui.label(ctx, "CONTACTLESS (PICC)  -  POSIL via /dev/socket/" + PosLink.SOCKET_NAME));
+        ToolPanel p = new ToolPanel(ctx, "nfc",
+                I18n.t("Sin contacto (NFC)", "Contactless (NFC)"),
+                I18n.t("Lector de tarjetas y celulares sin contacto.", "Reader for contactless cards and phones."),
+                I18n.t("Pulsa \"Leer tarjeta\" y acerca una tarjeta en 30 s.", "Press \"Read card\" and hold a card on the reader within 30 s."));
         summary = Ui.summary(ctx);
-        summary.setText("tap Read card, then present a card (30 s window)");
-        root.addView(summary);
-        root.addView(Ui.weighted(ctx,
-                Ui.button(ctx, "Read card (mode 0)", v -> start(new int[]{PiccProto.DEFAULT_MODE})),
-                Ui.button(ctx, "Stop", v -> { stop = true; log.log("stop requested"); })));
-        root.addView(Ui.weighted(ctx,
-                Ui.small(ctx, "EMV (1)", v -> start(new int[]{PiccProto.MODE_EMV})),
-                Ui.small(ctx, "Type A", v -> start(new int[]{PiccProto.MODE_TYPE_A})),
-                Ui.small(ctx, "Type B", v -> start(new int[]{PiccProto.MODE_TYPE_B})),
-                Ui.small(ctx, "All modes", v -> start(PiccProto.AUTO_MODES))));
+        summary.setText("");
+        p.detail(summary);
+        p.mainRow(Ui.primary(ctx, I18n.t("Leer tarjeta", "Read card"), v -> start(new int[]{PiccProto.DEFAULT_MODE})),
+                Ui.button(ctx, I18n.t("Detener", "Stop"), v -> { stop = true; log.log("stop requested"); }));
+        p.advanced(
+                Ui.label(ctx, I18n.t("TIPO DE TARJETA A BUSCAR", "CARD TYPE TO LOOK FOR")),
+                Ui.weighted(ctx,
+                        Ui.small(ctx, "EMV", v -> start(new int[]{PiccProto.MODE_EMV})),
+                        Ui.small(ctx, I18n.t("Tipo A", "Type A"), v -> start(new int[]{PiccProto.MODE_TYPE_A})),
+                        Ui.small(ctx, I18n.t("Tipo B", "Type B"), v -> start(new int[]{PiccProto.MODE_TYPE_B})),
+                        Ui.small(ctx, I18n.t("Todos", "All"), v -> start(PiccProto.AUTO_MODES))));
         log = new LogView(ctx, TAG);
-        Ui.addLog(root, ctx, log);
-        return root;
+        p.logSection(log.view(), log::clear);
+        return p.view();
     }
+
+    /** Guided test entry: read a card with the default mode. */
+    public void startRead() { start(new int[]{PiccProto.DEFAULT_MODE}); }
 
     private void start(int[] modes) {
         stop = false;
@@ -66,6 +74,7 @@ public class NfcReaderController {
     }
 
     private void read(int[] modes) {
+        com.clip.postest.util.Help.say("Acerque la tarjeta", "Hold your card", "Sobre el lector, antes de 30 segundos.", "On the reader, within 30 seconds.", com.clip.postest.util.Theme.ACCENT);
         boolean opened = false;
         try {
             log.log("SCREEN_STATE[1,1] -> " + link.beginSession(TAG));
@@ -75,7 +84,7 @@ public class NfcReaderController {
             Thread.sleep(200);   // let the relay's delayed nfc_mode=0 (after CLOSE) land before OPEN sets it to 1
             PosilCodec.Rsp o = link.piccOpen();
             log.log("PICCARD_OPEN -> " + o.summary());
-            if (!o.ok()) { setSummary("PICCARD_OPEN failed: " + o.summary()); return; }
+            if (!o.ok()) { setSummary("PICCARD_OPEN failed: " + o.summary()); com.clip.postest.util.Results.outcome("nfc", com.clip.postest.util.Results.Kind.FAIL, "El lector sin contacto no se pudo activar.", "The contactless reader could not be started."); return; }
             opened = true;
 
             StringBuilder ml = new StringBuilder();
@@ -102,6 +111,7 @@ public class NfcReaderController {
             if (det == null) {
                 log.log(stop ? "stopped" : "no card within " + DETECT_WINDOW_MS / 1000 + " s");
                 setSummary(stop ? "stopped" : "no card detected");
+                if (!stop) com.clip.postest.util.Results.outcome("nfc", com.clip.postest.util.Results.Kind.FAIL, "No se detectó ninguna tarjeta en 30 s. Acércala al lector e inténtalo otra vez.", "No card detected in 30 s. Hold it on the reader and try again.");
                 return;
             }
 
@@ -115,6 +125,7 @@ public class NfcReaderController {
                     + "\nATQA " + hexOrNa(ci.atqa) + "   SAK " + ci.sakText()
                     + "\nATS " + hexOrNa(ci.ats);
             setSummary(card + "\nSELECT PPSE ...");
+            com.clip.postest.util.Results.outcome("nfc", com.clip.postest.util.Results.Kind.OK, "Tarjeta detectada (tipo " + ci.typeText() + "), UID " + PosilCodec.hex(ci.uid) + ".", "Card detected (type " + ci.typeText() + "), UID " + PosilCodec.hex(ci.uid) + ".");
 
             // SELECT PPSE (contactless directory)
             byte[] sel = Apdu.selectByName(Apdu.PPSE);
@@ -141,6 +152,7 @@ public class NfcReaderController {
         } catch (Exception e) {
             log.log("ERR " + e.getMessage());
             setSummary("error: " + e.getMessage());
+            com.clip.postest.util.Results.outcome("nfc", com.clip.postest.util.Results.Kind.FAIL, "Error al leer la tarjeta.", "Error reading the card.");
         } finally {
             if (opened) {
                 try { log.log("PICCARD_CLOSE -> " + link.piccClose().summary()); }

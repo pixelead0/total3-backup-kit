@@ -196,6 +196,23 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
      the carrier name is `AT&T IoT`. Fixed when this was merged (K42, 2026-12-22).
 - Not run: macOS with `podman machine`; Apple `container`.
 
+## 2026-12-22 and 2026-12-23: unit 4, `--pos-app` image, then the microG image
+
+| Time (UTC) | Step | Evidence | Decision |
+|---|---|---|---|
+| 12-22 | Built the lab image from the public repo's `pos-apps` branch (`49f30e3`) with `--pos-app cc.iwakura.knownfc:<cert.hex>`. The first two attempts stopped on `carrier.json`: an old-format file, then `AT&T IoT` (`&` refused by `build_artifacts.sh`; fixed upstream as K42). Worked around by re-deciding the carrier with `kit carrier --numeric 334070` and writing the name as `ATT IoT` in this unit's file only (old file kept as `carrier.json.old-pre-K37`). | `build OK`; `image_checks.txt`: extra POS app ok (`posclient2`) | – |
+| 12-22 14:22 | **Flashed that image** (delta, 1 of 83 super slices; the user ran it). `verify OK`; the app is in `posrelay.allow`; SIM 334070; data and ping OK; 94 SELinux denials, all of the usual MediaTek kind. | `logs/verify_20261222T140021Z.json` | – |
+| 12-22 | The user replaced the signing certificate (SHA-256 `4d7ae4a7…eaafd2`). Rebuilt with the new file, same options. | `image_checks.txt`: signer `4d7ae4a795600e1f` | – |
+| 12-22 14:22 | **Flashed the rebuilt image** (delta, 1 slice, 48.5 MiB). Data wiped by design. | `flashed_build.json`: `device_matches_build` true, 88 slices checked, 0 different | – |
+| 12-23 13:29 | `verify OK` (boot ~215 s after a long power-off; 92 denials). | `logs/verify_20261223T132941Z.json` | – |
+| 12-23 | `origin/main` now has K44 (lab images open the POS hardware to every app, `*` in `posrelay.allow`) and `--microg`. `--pos-app` is for clean images only, so this image is superseded for lab use. | `git log 2f5ef83..5364152` | K44 |
+| 12-23 | **Downloaded the five pinned microG inputs** (microG Services 108.6 MB, Companion 4.2 MB, Aurora Store 76 9.4 MB, smali and baksmali 3.0.10, ~132 MB in all) after the user's yes; every file matched its hash. | `setup/fetch.py --microg` | – |
+| 12-23 | Built the lab image with `--microg` from `main`. First attempt stopped: `sources/posrelay/out/posrelay` predates K44; `setup/build_sources.sh --force` rebuilt it. | `build OK`; microG permission checks ok | – |
+| 12-23 | **Flashed the microG image** (delta, 44 of 88 super slices, 1.4 GiB; the user ran it). | – | – |
+| 12-23 13:57 | **`verify OK`; first `--microg` image to boot on a unit.** `getenforce` Enforcing, `com.google.android.gms`, `com.android.vending` and `com.aurora.store` present, `posrelay.allow` is `*`, 91 denials. Not yet checked: microG Self-Check and an app that needs Play services (`MICROG.md`). | `logs/verify_20261223T135720Z.json` | – |
+| 12-23 | POS Test (sources/app) redesigned for operators: guided test with plain results, three tabs, redesigned tool panels, engineer report, help texts on the front screen, a front-screen touch test. The touch test was denied by SELinux on the running image (`avc: denied { search } name="input"`); lab rule written in `lab_debug.cil`, **built** (`--profile lab --microg`; rule present in `202404.compat.cil`, policy compile PASS) and `flash --dry-run` checked; **flashed** (lab, `--microg`, 95/95 ops, `verify OK`). The touch test read `/dev/input/event4`; the controller reports only x 0..39, y 0..87 (it declares 171/377), so the app rescales; after that all six squares responded (6/6). | `sources/app` builds, 139 host tests pass; app installed on the unit with `adb install -r` | K45 |
+| 12-23 | POS Test: new launcher icon (payment card with contactless waves; adaptive icon as vector drawables in `sources/app/res/`, `build.sh` now runs `aapt2 compile`). Front-screen touch test made ordered 1..6 (touch y=0 is the left edge); chip re-read on the unit: ATR + SELECT PPSE answered 9000. Installed with `adb install -r`; a reflash restores the image's older app until the image is rebuilt. | `sources/app` builds, 139 host tests pass | – |
+
 ## Next
 
 - Unit `e47c…`: find the cause of the USB drops, then resume the same flash (7/96 done).

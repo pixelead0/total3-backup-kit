@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A payment card: magstripe on top, gold chip, contactless waves. Inside the 66dp adaptive safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M33,34 L75,34 Q80,34 80,39 L80,69 Q80,74 75,74 L33,74 Q28,74 28,69 L28,39 Q28,34 33,34 Z" />
+    <path android:fillColor="#16202B"
+        android:pathData="M28,41 L80,41 L80,48 L28,48 Z" />
+    <path android:fillColor="#F5B82E"
+        android:pathData="M36,56 L44,56 Q46,56 46,58 L46,64 Q46,66 44,66 L36,66 Q34,66 34,64 L34,58 Q34,56 36,56 Z" />
+    <path android:strokeColor="#2F6FEB" android:strokeWidth="2.6" android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M58.8,57.2 A4,4 0 0 1 58.8,62.8 M62.5,53.5 A9,9 0 0 1 62.5,66.5 M66.2,49.8 A14,14 0 0 1 66.2,70.2" />
+</vector>

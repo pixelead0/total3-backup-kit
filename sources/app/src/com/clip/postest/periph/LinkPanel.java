@@ -9,6 +9,8 @@ import android.widget.TextView;
 import com.clip.postest.posil.PosLink;
 import com.clip.postest.posil.PosilCodec;
 import com.clip.postest.util.Bg;
+import com.clip.postest.util.Results;
+import com.clip.postest.util.Theme;
 import com.clip.postest.util.Ui;
 
 /**
@@ -22,29 +24,58 @@ public class LinkPanel implements PosLink.StatusListener {
     private TextView last;
     private Button force;
 
+    private TextView chip;
+    private LinearLayout tools;
+
     public View createView(Context ctx) {
-        LinearLayout root = Ui.col(ctx);
+        LinearLayout root = Ui.card(ctx);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        int m = Theme.dp(ctx, 10);
+        rp.setMargins(m, m, m, 0);
+        root.setLayoutParams(rp);
+        int pad = Theme.dp(ctx, 12);
+        root.setPadding(pad, Theme.dp(ctx, 10), pad, Theme.dp(ctx, 10));
+
+        LinearLayout head = Ui.row(ctx);
+        chip = Ui.chip(ctx, "LINK", Theme.IDLE);
+        head.addView(chip);
         status = new TextView(ctx);
         status.setTextSize(12f);
-        status.setPadding(16, 8, 16, 8);
-        status.setTextColor(0xFF000000);
-        root.addView(status);
+        status.setTextColor(Theme.TEXT);
+        status.setPadding(Theme.dp(ctx, 10), 0, Theme.dp(ctx, 8), 0);
+        head.addView(status, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        final Button toggle = Ui.small(ctx, "Tools", null);
+        toggle.setMinHeight(Theme.dp(ctx, 36));
+        toggle.setMinimumHeight(Theme.dp(ctx, 36));
+        head.addView(toggle);
+        root.addView(head);
 
+        tools = Ui.col(ctx);
+        tools.setPadding(0, Theme.dp(ctx, 8), 0, 0);
+        tools.setVisibility(View.GONE);
         force = Ui.small(ctx, "Force READY", v -> {
             link.setAssumeReady(!link.isAssumeReady());
             show("Force READY " + (link.isAssumeReady() ? "ON: requests are sent even if the SP never reported READY" : "OFF"));
         });
-        root.addView(Ui.weighted(ctx,
+        tools.addView(Ui.weighted(ctx,
                 Ui.small(ctx, "Reconnect", v -> { link.reconnect(); show("reconnect requested"); }),
                 Ui.small(ctx, "SP status", v -> act("GET_SP_STATUS", () -> link.getSpStatus())),
-                Ui.small(ctx, "SP version", v -> act("SYS_GET_VERSION", () -> link.sysGetVersion())),
+                Ui.small(ctx, "SP version", v -> act("SYS_GET_VERSION", () -> link.sysGetVersion()))));
+        tools.addView(Ui.weighted(ctx,
                 Ui.small(ctx, "SP power ON", v -> act("SP_POWER[1,1]", () -> link.spPowerOn())),
                 force));
-
         last = new TextView(ctx);
         last.setTextSize(11f);
-        last.setPadding(16, 0, 16, 6);
-        root.addView(last);
+        last.setTextColor(Theme.MUTED);
+        last.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tools.addView(last);
+        root.addView(tools);
+        toggle.setOnClickListener(v -> {
+            boolean open = tools.getVisibility() != View.VISIBLE;
+            tools.setVisibility(open ? View.VISIBLE : View.GONE);
+            toggle.setText(open ? "Hide" : "Tools");
+        });
 
         link.addStatusListener(this);
         return root;
@@ -83,14 +114,17 @@ public class LinkPanel implements PosLink.StatusListener {
         Bg.post(() -> {
             if (status == null) return;
             status.setText(s.text());
-            int bg;
+            int color;
+            String word;
             switch (s.phase) {
-                case READY: bg = 0xFF81C784; break;                 // green
-                case WAIT_HELLO: case WAIT_READY: case CONNECTING: bg = 0xFFFFD54F; break; // amber
-                case NOT_READY: bg = 0xFFFFB74D; break;             // orange
-                default: bg = 0xFFE57373; break;                    // red (RETRY / STOPPED)
+                case READY: color = Theme.OK; word = "READY"; break;
+                case WAIT_HELLO: case WAIT_READY: case CONNECTING: color = Theme.WARN; word = "CONNECTING"; break;
+                case NOT_READY: color = Theme.WARN; word = "NOT READY"; break;
+                default: color = Theme.ERR; word = s.phase == PosLink.Phase.STOPPED ? "STOPPED" : "RETRY"; break;
             }
-            status.setBackgroundColor(bg);
+            Ui.setChip(chip, word, color);
+            if (s.phase == PosLink.Phase.READY && Results.get("link") != Results.State.PASS)
+                Results.set("link", Results.State.PASS);
             if (force != null) force.setText(s.assumeReady ? "Force: ON" : "Force READY");
         });
     }
