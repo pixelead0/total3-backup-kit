@@ -117,3 +117,15 @@ There is no default carrier (K37): every build is given the unit's `carrier.json
   choose among the stock APNs with `--apn` (`CARRIER.md` §3–4), then build again.
 - `give the carrier once`: both `--carrier FILE` and `--factory-arg=--carrier` were given. Keep one.
 - The image is flashed but there is no mobile data: `EVERY_UNIT.md` E3.
+
+## 14. microG builds and Play apps
+
+- **`microg: … is missing: run 'python3 setup/fetch.py --microg'`**: the optional downloads are not in the cache.
+- **`requests privileged permissions missing from the allowlist`**: a new microG version asks for more. Do not work
+  around it: the image would boot-loop. Review the permission, then list it (granted or denied) in
+  `provision/factory/microg/privapp-permissions-microg.xml`.
+- **`services.jar sha256 … is not the reviewed one`**: the GSI changed; the patch needs a new review.
+- **An app says the device is not compatible / closes** (YouTube did, 2026-12-22): the image has no Google
+  Play services. `adb logcat -d | grep GooglePlayServices` shows `error 9`. Build with `--microg`.
+- **The unit does not finish booting after a `--microg` flash:** the first boot can take longer. If it keeps
+  restarting, save `adb logcat -b crash -d` if adb answers, then build without `--microg` and flash again.

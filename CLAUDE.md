@@ -34,6 +34,9 @@ overwrite a unit's only stock copy.
   modules only by re-copying from the pipeline (and update `SOURCES.md`); put kit logic in
   `kitstages.py`, `carrier.py`, `cli.py`.
 - Tests: `tests/run_tests.sh` (offline, fake device, ~3 min). They must pass before any commit.
+- microG (`provision/factory/microg/`, opt-in `--microg`, `docs/MICROG.md`): tests
+  `python3 provision/factory/microg/test_microg.py`. A new GSI, microG or Aurora version needs new pins, a reviewed
+  permission list and a lab unit first; never relax the certificate checks.
 - mtkclient: `mtkclient/PIN.json` + `build_mtkclient.py`. Changing the pin or a patch needs the
   new hashes proven on a device first, then a decision entry.
 - Commit only when the user asks. Never commit `.venv/`, `build/`, `tests/RESULTS.txt` or any unit data.

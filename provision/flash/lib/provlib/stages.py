@@ -639,6 +639,8 @@ def stage_build(ctx, unit=None):
     if carrier != os.path.abspath(own):
         c.info("NOTE: --carrier %s is not this unit's own %s" % (carrier, own))
     cmd += ["--carrier", carrier] + fargs
+    if ctx.microg and "--microg" not in cmd:
+        cmd.append("--microg")
     if ctx.logo:
         if ctx.logo != "stock":
             ctx.logo = os.path.abspath(os.path.expanduser(ctx.logo))

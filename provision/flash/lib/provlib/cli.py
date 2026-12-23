@@ -21,6 +21,7 @@ stages (each runnable alone, each resumable; 'all' runs them in order):
   backup    every partition except userdata/mrdump -> ~/clip_units/<unit>/backup (BACKUP_FORMAT.md)
   build     provision/factory/build_artifacts.sh -> ~/clip_units/<unit>/artifacts
             --logo PNG|stock: also the LK power-on logo (logo_a/logo_b); omitted, flash leaves them alone
+            --microg: also microG and Aurora Store (docs/MICROG.md); omitted, the image has neither
   flash     clean seccfg unlock -> 6x vbmeta -> init_boot -> super (chunked, verified) -> misc ->
             wipe metadata/userdata heads -> power off (then: press POWER)   (--super-mode fastbootd = fallback)
             --delta / --delta-from PATH: partial reflash (only changed slices + misc), --no-wipe keeps /data
@@ -71,6 +72,8 @@ def build_parser():
     ap.add_argument("--logo-bg", default="auto", metavar="#RRGGBB",
                     help="build --logo: background around/under the PNG (default auto: the PNG's top-left pixel "
                          "if it is opaque, else black)")
+    ap.add_argument("--microg", action="store_true",
+                    help="build: add microG and Aurora Store to the image (docs/MICROG.md; default: not installed)")
     ap.add_argument("--import-mode", choices=["copy", "symlink"], default="copy",
                     help="backup --import: copy (default; the factory needs real files) or symlink")
     ap.add_argument("--import", dest="import_backup", metavar="DIR",

@@ -13,7 +13,8 @@ image.
 | ABIs | arm64 with 32-bit support (zygote64_32; the OEM POS daemon is 32-bit) |
 | Kernel | 6.6 GKI (`android15-6.6`); vendor API 202404 |
 | RAM / GPU | 6 GB; Mali (Vulkan 1.3 declared) |
-| Not present | Google Play services; the OEM payment SDK (`com.pos.sdk`), `com.pos.service` and Kozen apps |
+| Google Play services | not present; a build with `--microg` has microG instead (`docs/MICROG.md`) |
+| Not present | the OEM payment SDK (`com.pos.sdk`), `com.pos.service` and Kozen apps |
 
 Consequences for apps:
 - Code written for the OEM SDK does not run. Port it to POSIL ([REFERENCE.md](REFERENCE.md) §8

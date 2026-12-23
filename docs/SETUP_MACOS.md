@@ -102,6 +102,9 @@ Practical notes from the first sessions:
 
 ## 6. Our image for a unit secured on the Mac
 
+**Apple silicon, 2026-12-22:** the container image did not build under OrbStack: pacman's sandbox fails under
+emulation (`error restricting syscalls via seccomp: 22`). Use a Linux x86_64 machine there.
+
 The flasher does not run on macOS (no `lpmake`/`avbtool`/setools packages; the pinned NDK and SDK
 build-tools are Linux x86_64 builds). On the Mac, take the unit through `./kit carrier --unit $U`: it must
 end with status `decided` (`EVERY_UNIT.md` Part B). Its `carrier.json` lies in the unit folder next to the

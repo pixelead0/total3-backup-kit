@@ -106,6 +106,16 @@ build **without** `--logo` has no logo artifacts and the flash leaves the logo p
 images keep the OEM signature blocks, which no longer match: LK skips the check only while seccfg is
 unlocked, so `restore` puts the stock logos back before it relocks.
 
+## microG and Aurora Store (optional)
+
+```sh
+python3 setup/fetch.py --microg                                                   # once per machine
+./provision.sh build --unit <id> --carrier <carrier.json> ... --microg            # then a full flash, with the wipe
+```
+Off by default. It patches the GSI's `services.jar`, so do not combine it with `--no-wipe`: Android must start on
+fresh data for microG's first-boot grants. Give `--microg` on **every** rebuild of that unit, or the next flash
+removes it. Details and checks: repo `docs/MICROG.md`.
+
 ## Useful options
 
 `--slot a|b` (default: the unit's own active slot, from its backup) · `--profile lab|clean` · `--super-mode fastbootd` (fallback: flash `system`
@@ -115,7 +125,7 @@ super) · `--reboot-mode off|home|wdt` (default `off` = stock `reset`, a clean p
 `--zero-avb-record` · `--entry human` (never use adb) · `--max-attempts N` · `--slice-mib N` ·
 `--wipe-mib N` · restore: `--keep-unlocked`, `--full`, `--with-calibration` · build: `--carrier FILE`
 (**required**: the unit's `carrier.json`, status `decided`; no default carrier), `--lab-adbkey FILE`
-(repeatable), `--factory-arg ARG`, `--logo PNG|stock`, `--logo-bg #RRGGBB` · backup: `--import DIR` (use an existing full dump of THIS unit,
+(repeatable), `--microg` (microG + Aurora Store, off by default; repo `docs/MICROG.md`), `--factory-arg ARG`, `--logo PNG|stock`, `--logo-bg #RRGGBB` · backup: `--import DIR` (use an existing full dump of THIS unit,
 e.g. `dump_main/`; it must carry hwparam.json whose ME_ID hash equals the unit id, and the same GPT
 layout; files are copied and hash-checked, `--import-mode symlink` links instead) · `--preloader FILE`
 (default: the preloader the unit's identify session succeeded with; the unit's own boot1 copy is saved

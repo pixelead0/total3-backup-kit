@@ -80,6 +80,14 @@ Then it builds the SELinux tools (`setup/build_selinux.sh`), creates an adb key 
 `~/.config/total3/app-signing.keystore`, never in git), and runs `setup/check_flasher.sh`, which must end
 with `flasher check OK`. Steps already done are skipped, so re-running `./kit setup` is cheap.
 
+- **microG and Aurora Store are not fetched by setup.** For builds with `--microg` run, once per machine:
+  ```sh
+  python3 setup/fetch.py --microg      # ~130 MB; add --cache DIR if setup used one
+  ```
+  It fetches microG Services and Companion and smali/baksmali (github.com), and Aurora Store (f-droid.org), all
+  sha256-pinned in `setup/flasher-deps.json`, into `~/.cache/total3/microg/`. The build itself also needs `java`,
+  `aapt2` and `apksigner`, which setup already provides. See `MICROG.md`.
+- **Updating an existing checkout:** `git pull`, then `./kit setup` (finished steps are skipped).
 - `--app-keystore FILE` signs the app with an existing key instead (storepass/keypass `android`, alias
   `debug`), e.g. the key of units you already flashed, so the new app installs over the old one.
 - What is **not** downloaded: the OEM's POS daemon and libraries. The image factory takes them from each

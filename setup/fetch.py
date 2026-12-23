@@ -2,6 +2,7 @@
 """fetch.py: download and unpack what the flasher needs (setup/flasher-deps.json) into the cache.
 
     python3 setup/fetch.py [--cache DIR] [--only NAME ...] [--keep-downloads] [--list]
+    python3 setup/fetch.py --microg       the optional microG inputs (docs/MICROG.md); never fetched by default
     python3 setup/fetch.py --pin ...      maintainers only: record the sha256 of items that have none yet
 
 Every download is checked against its pinned sha256 (and Google's sha1 where the manifest has one)
@@ -139,6 +140,11 @@ def fetch(cache, name, item, keep, pin, deps):
                 os.remove(out + ".part")
                 sys.exit("fetch: %s from %s does not match its pinned size/sha256" % (m["member"], dest))
             os.replace(out + ".part", out)
+        elif "copy_to" in item:
+            out = os.path.join(cache, item["copy_to"])
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            shutil.copyfile(dest, out + ".part")
+            os.replace(out + ".part", out)
         elif "unzip_to" in item:
             say("%s: unpacking into %s" % (name, item["unzip_to"]))
             run(["unzip", "-q", dest, "-d", tmp])
@@ -160,13 +166,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cache", default=os.environ.get("TOTAL3_CACHE") or os.path.expanduser("~/.cache/total3"))
     ap.add_argument("--only", nargs="+", metavar="NAME")
+    ap.add_argument("--microg", action="store_true", help="fetch the optional microG inputs (only those)")
     ap.add_argument("--keep-downloads", action="store_true", help="keep the archives after unpacking")
     ap.add_argument("--pin", action="store_true", help="maintainers: record missing sha256 values")
     ap.add_argument("--list", action="store_true")
     a = ap.parse_args()
     deps = json.load(open(DEPS))
     items = deps["items"]
-    names = a.only or list(items)
+    # optional items (microG) are fetched only when asked for
+    names = a.only or [n for n in items if a.list or items[n].get("optional") == ("microg" if a.microg else None)]
     for n in names:
         if n not in items:
             sys.exit("fetch: unknown item %s (have: %s)" % (n, ", ".join(items)))

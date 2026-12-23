@@ -8,7 +8,7 @@
 #                      --carrier CARRIER.JSON [--lab-adbkey PUBKEYFILE]... [--slot a|b]
 #                      [--gsi-img FILE | --gsi-zip FILE] [--posrelay-dir DIR] [--app APK]
 #                      [--init-boot FILE] [--allow-cross-build-init-boot] [--keep-work]
-#                      [--logo PNG|stock [--logo-bg #RRGGBB]]
+#                      [--logo PNG|stock [--logo-bg #RRGGBB]] [--microg]
 #
 #   --unit-backup  backup directory of the unit (format: ../BACKUP_FORMAT.md); read-only
 #   --profile      clean = production floor; lab = clean + debug overlay (adb root, /system/xbin/su,
@@ -38,6 +38,9 @@
 #                  RenderEngine fix): /system/product/overlay/config/config.xml (3-button nav, immutable) and
 #                  /system/etc/init/clip_ui_workarounds.rc + /system/etc/clip_ui_workarounds.sh
 #                  (window/transition/animator scales -> 0 after every boot)
+#   --microg       ALSO install microG Services + Companion (priv-app) and Aurora Store, and patch services.jar so
+#                  that only microG's own signed apps may show Google's signature (docs/MICROG.md). OFF by
+#                  default; needs 'python3 setup/fetch.py --microg'. Adds ~140 MB to system.
 # Always installed (both profiles): the RenderEngine fix, debug.renderengine.backend=skiaglthreaded in
 #   /system/product/etc/build.prop (overrides the vendor's skiagl) + /system/etc/init/clip_renderengine.rc
 #
@@ -54,7 +57,7 @@ REPO=$(cd "$HERE/../.." && pwd)                       # the repo root (provision
 CACHE=${TOTAL3_CACHE:-$HOME/.cache/total3}            # downloads and built tools (setup/fetch.py)
 PY="python3 -I $HERE/lib/factory.py"
 BK=""; PROFILE=""; OUT=""; SLOT=auto; GSI_IMG=""; GSI_ZIP=""; KEEP=0
-POSRELAY=${TOTAL3_POSRELAY:-$REPO/sources/posrelay}; APP=${TOTAL3_APP:-$REPO/sources/app/out/app.apk}; IB_ARGS=(); ADBKEYS=(); UIWA=0; UNIT_DIR=""
+POSRELAY=${TOTAL3_POSRELAY:-$REPO/sources/posrelay}; APP=${TOTAL3_APP:-$REPO/sources/app/out/app.apk}; IB_ARGS=(); ADBKEYS=(); UIWA=0; UNIT_DIR=""; MICROG=0
 LOGO=""; LOGO_BG=auto; CARRIER=""
 DEFAULT_GSI=${TOTAL3_GSI_IMG:-$CACHE/gsi/system.img}   # the official AOSP 15 GSI, fetched by setup
 KNOWN_GSI_SHA=27321f9655530f014c884a690f49a53e6f3beeda71f4f27cbc141b17a8e86954
@@ -72,6 +75,7 @@ while [ $# -gt 0 ]; do case "$1" in
   --init-boot) IB_ARGS+=(--init-boot "${2:?}"); shift 2;;
   --allow-cross-build-init-boot) IB_ARGS+=(--allow-cross-build-init-boot); shift;;
   --ui-workarounds) UIWA=1; shift;;
+  --microg) MICROG=1; shift;;
   --carrier) CARRIER=${2:?}; shift 2;;
   --logo) LOGO=${2:?}; shift 2;; --logo-bg) LOGO_BG=${2:?}; shift 2;;
   --keep-work) KEEP=1; shift;; -h|--help) usage 0;; *) echo "unknown argument: $1" >&2; usage 2;; esac; done
@@ -308,6 +312,13 @@ if [ "$UIWA" = 1 ]; then   # ---- UI WORKAROUNDS (superseded stopgaps; only with
     --extra-file "$S/clip_ui_workarounds.rc:/system/etc/init/clip_ui_workarounds.rc:0644:0:0:u:object_r:system_file:s0"
     --extra-file "$S/clip_ui_workarounds.sh:/system/etc/clip_ui_workarounds.sh:0644:0:0:u:object_r:system_file:s0")
 fi
+if [ "$MICROG" = 1 ]; then   # ---- microG + Aurora Store (only with --microg)
+  log "preparing microG"
+  "$HERE/microg/prepare_microg.sh" --gsi "$GSI" --cache "$CACHE" --out "$WORK/microg" | sed 's/^/  /'
+  mapfile -t MICROG_ARGS <"$WORK/microg/build_args.txt"
+  [ ${#MICROG_ARGS[@]} -gt 10 ] || die "microG preparation gave no build arguments"
+  BUILD_ARGS+=("${MICROG_ARGS[@]}"); cat "$WORK/microg/inputs.tsv" >>"$INPUTS"
+fi
 if [ "$PROFILE" = lab ]; then
   : >"$S/adb_keys"
   for k in "${ADBKEYS[@]}"; do
@@ -383,6 +394,15 @@ chk_file() {  # path mode uid gid label
       debugfs -R "stat $p" "$SYSIMG" 2>&1 | grep -q 'File not found' || die "UI workarounds disabled but $p is present"
     done
     echo "  ok UI workarounds not installed (default)"
+  fi
+  if [ "$MICROG" = 1 ]; then
+    for p in priv-app/GmsCore/GmsCore.apk priv-app/Phonesky/Phonesky.apk app/AuroraStore/AuroraStore.apk framework/services.jar \
+             etc/permissions/privapp-permissions-microg.xml etc/default-permissions/default-permissions-microg.xml etc/sysconfig/microg.xml; do
+      chk_file "/system/$p" 0644 0 0 u:object_r:system_file:s0; done
+  else
+    for p in /system/priv-app/GmsCore /system/priv-app/Phonesky /system/app/AuroraStore /system/etc/permissions/privapp-permissions-microg.xml; do
+      debugfs -R "stat $p" "$SYSIMG" 2>&1 | grep -q 'File not found' || die "microG not asked for but $p is present"; done
+    echo "  ok microG not installed (default)"
   fi
   if [ "$PROFILE" = lab ]; then
     chk_file /system/xbin/su 4750 0 2000 u:object_r:su_exec:s0
@@ -567,6 +587,8 @@ M=$ART/artifacts.manifest
     echo "#                        /system/product/overlay/config/config.xml: navbar threebutton enabled + gestural disabled, both immutable"
     echo "#                        /system/etc/init/clip_ui_workarounds.rc + /system/etc/clip_ui_workarounds.sh: window/transition/animator scales -> 0 after every boot (uid shell, u:r:shell:s0)"
   else echo "# ui_workarounds       not installed (default; --ui-workarounds adds 3-button nav + animation scales 0)"; fi
+  if [ "$MICROG" = 1 ]; then echo "# microg               microG Services + Companion + Aurora Store; services.jar patched (microG-only signature spoofing), docs/MICROG.md"
+  else echo "# microg               not installed (default; --microg adds it)"; fi
   echo "# init_boot            $INIT_BOOT_NOTE (AVB hash vs vbmeta_$SLOT: $INIT_BOOT_AVB)"
   [ -z "${EMPTY_SLOT:-}" ] || echo "# empty_slot           _$EMPTY_SLOT was never used (all-zero vbmeta): no vbmeta/logo images for it, the flasher leaves it alone"
   if [ -n "$LOGO" ]; then echo "# boot_logo            $(cd "$ART" && ls logo_?.img 2>/dev/null | sed 's/\.img//' | tr '\n' ' '): $LOGO_NOTE"

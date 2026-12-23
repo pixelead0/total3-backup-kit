@@ -48,6 +48,10 @@ under `research/`), then changed only where they named the lab machine:
 | `setup/selinux/sepol_compute_create.c` | the lab box's tools source | none |
 | `provision/factory/third_party/{su,check_seapp}` | AOSP `system/extras/su`, `system/sepolicy/tools/check_seapp.c` (Apache-2.0; see each `SOURCE.txt`) | none |
 
+New here (2026-12-22, K38): `provision/factory/microg/`. `MicrogSignature.smali` follows the rule and carries the
+two public certificates of LineageOS 22.1's `ComputerEngine.java` (frameworks/base, Apache-2.0); the rest is new.
+`setup/fetch.py --microg` downloads, never into git: microG Services and Companion, Aurora Store, smali/baksmali.
+
 Downloaded by setup, never in git (`setup/flasher-deps.json`, sha256-pinned): the AOSP 15 GSI, Android NDK
 r27c, SDK build-tools 37.0.0, platform android-30, SELinux userspace 3.8.1, setools 4.6.0. Taken from each
 unit's own backup at build time, never in git or the cache: the OEM POS daemon and its libraries.

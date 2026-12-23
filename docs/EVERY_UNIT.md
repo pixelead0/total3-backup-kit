@@ -105,6 +105,9 @@ grep '"status": "decided"' ~/clip_units/$U/carrier.json   # must print that line
 ./provision.sh build --unit $U --profile lab --logo ~/logo.png --logo-bg '#000000' \
   --carrier ~/clip_units/$U/carrier.json
 ```
+- **With microG and Aurora Store (optional):** run `python3 setup/fetch.py --microg` once per box, then add
+  `--microg` to the build command. The build must print `ok` lines for microG's permissions. No flashed image with
+  it has booted yet (2026-12-22): do a lab unit first, and see `MICROG.md` for the checks after the flash.
 - `--carrier` is required on every build and every rebuild (also one made only to change the logo); without
   it the build stops before doing anything.
 - It prints `build: carrier …/carrier.json`: that must be **this** unit's file. A file from another

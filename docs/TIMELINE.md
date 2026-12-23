@@ -133,7 +133,22 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 | ~01:40 | Docs aligned with K37 at the user's request ("the carrier requirements was not updated in the docs", installation steps first). Found stale: the setup guides never named the per-unit carrier input; `provision/README.md` showed `all --yes` without `--carrier` (it can only stop at `build` on a fresh unit: `carrier.json` needs the backup) and a lab-box path; `FACTORY_INTERFACE.md`'s factory command had no `--carrier`; `CARRIER.md` §1 still said the AT&T entry is hardcoded; `dev/PLATFORM.md` said every image ships the AT&T APN; `EVERY_UNIT.md` checked only that `carrier.json` exists, although `kit carrier` writes it also when undecided (`carrier.py` writes before the status check), and its "not yet proven" list predated unit 2's flash. Updated: SETUP_LINUX §2–3, SETUP_MACOS (table + new §6, build off the Mac), README (Mac), provision/README, FACTORY_INTERFACE, CARRIER §1, HOW_IT_WORKS §5, NEW_UNIT_RUNBOOK §0/§7, EVERY_UNIT B2/C/E3/proven list, TROUBLESHOOTING §13 (new: the carrier errors of `build`), dev/PLATFORM §4, "Next" below. Docs only; no code changed. | `git diff` | K37 |
 | ~03:52 | Committed and pushed to `main` **without the offline tests** (the user's decision): this Mac checkout was never set up (no `.venv/`, no mtkclient build), so `tests/run_tests.sh` stops at its first check; the change touches only `.md` files and no test reads them. | `git log` | – |
 
+## 2026-12-22
+
+| Time | Step | Evidence | Decision |
+|---|---|---|---|
+| 18:35 | **Aurora Store 4.8.4 installed over adb** on the attached lab unit (F-Droid's build, hash and signer checked against F-Droid's index); used in anonymous mode. | installs and starts | K38 |
+| 18:35–18:41 | **`--microg` build option written:** pinned downloads, `patch_services.py` + `MicrogSignature.smali`, permission files with a gap check, `--remove-file` in `build_gsi_system.sh`, tests. Found on the way: microG's native libraries are compressed and must be unpacked beside the APK; smali must target API 29 to keep dex 039. | two patch runs gave the same jar (`ad3dfc32…`); one class changed plus the helper | K38 |
+| 18:44 | **YouTube 21.51.370 installed from Aurora; it refused to start** ("not compatible"). The log: Google Play services invalid (error 9), Play Store missing. | logcat | – |
+| ~18:47 | System image built in a container with and without microG (system.img only; no unit parts, no super). Without it, the image is byte-identical to one from the previous script. | `8aaef890…` both; fsck clean | – |
+| 18:48 | **Temporary microG test, the user's approval:** patched `services.jar`, microG Services and Companion mounted over `/system` from memory, Android interface restarted. Boot completed in 14 s, no crash loop, Enforcing. **YouTube opens and works (the user confirmed).** A reboot undoes the mounts. | logcat, dumpsys | K38 |
+| ~18:55 | **Tests** (Debian container, copy of the repo): microG 9/9; flasher suite OK (54, 7 skipped); kit suite: 33 of 34 pass, one failure, `test_ctrl_c_stops_the_mtkclient_it_started`, which fails 12/12 on the previous commit too (not caused by this change, not fixed). Committed and pushed with that failure: the user's decision. Docs updated: README, EVERY_UNIT, SETUP_LINUX, SETUP_MACOS, container, provision, DEPENDENCIES, FACTORY_INTERFACE, TROUBLESHOOTING, PLATFORM, SOURCES. | test logs | – |
+
 ## Next
+
+- `test_ctrl_c_stops_the_mtkclient_it_started` fails in a Debian container: find out whether the test or the runner is wrong.
+- **microG:** build the full image with `--microg` where this unit's backup and `carrier.json` are, then a full flash with wipe (needs the user's confirmation); then the checks in `docs/MICROG.md`.
+- The Arch container (`setup/container/`) does not build on an Apple-silicon Mac with OrbStack: pacman's sandbox fails under emulation (`error restricting syscalls via seccomp: 22`).
 
 - Unit `e47c…`: rebuild with `--carrier ~/clip_units/<unit>/carrier.json` and reflash, so the APN is in the image and survives a wipe (K36). Needs the user's confirmation (BROM session).
 

@@ -21,6 +21,9 @@ are described at the top of the script.
 
 Things to know:
 
+- On an Apple-silicon Mac with OrbStack the image did **not** build (2026-12-22): pacman's sandbox fails under
+  emulation (`error restricting syscalls via seccomp: 22`).
+- For `--microg` builds fetch the extra inputs first: `setup/container/run.sh python3 setup/fetch.py --microg`.
 - Inside the container `kit doctor` and `provision.sh deps` report **one FAIL, the udev rule**: there is
   no USB in there. `setup/check_flasher.sh` is the check that matters for `build`.
 - `.venv/` and `build/` in the repo are per machine **and per OS**: a checkout that was set up on macOS

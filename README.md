@@ -32,8 +32,9 @@ git clone <this repo> total3-backup-kit && cd total3-backup-kit
 ./kit carrier                      # which carrier/APN (needs the backup; adb optional)
 ./kit status                       # must say: SAFE TO MODIFY THIS UNIT: yes
 # then our image (U = the unit id from identify; the slot defaults to the unit's own active slot):
-./provision.sh build --unit $U --profile lab --carrier ~/clip_units/$U/carrier.json [--logo my.png --logo-bg '#000000']
+./provision.sh build --unit $U --profile lab --carrier ~/clip_units/$U/carrier.json [--logo my.png --logo-bg '#000000'] [--microg]
 #   --carrier is required: there is no default carrier (K37)
+#   --microg (optional; first: python3 setup/fetch.py --microg) adds microG + Aurora Store: docs/MICROG.md
 ./provision.sh flash --unit $U --profile lab --dry-run      # read the plan, then without --dry-run
 ./provision.sh verify --unit $U
 ```
@@ -46,6 +47,10 @@ physical step, the expected output and when to stop.
 
 **Taking every unit from the sealed box to our AOSP image (backup, carrier, build, flash, verify):
 [docs/EVERY_UNIT.md](docs/EVERY_UNIT.md).** It is the guide to repeat for each unit.
+
+**Apps from Google Play (optional):** `--microg` adds microG and Aurora Store to the image, for apps that need
+Google Play services. YouTube ran this way on a lab unit on 2026-12-22, with microG loaded temporarily; a flashed
+`--microg` image has not been booted yet. See [docs/MICROG.md](docs/MICROG.md).
 
 On a Mac: `brew install libusb android-platform-tools erofs-utils e2fsprogs lz4`, then
 `KIT_BASE_PYTHON=/path/to/a/stable/python3 ./kit setup` (no udev step; mtkclient runs through `lib/mtkp_darwin.py`). See [docs/SETUP_MACOS.md](docs/SETUP_MACOS.md).
@@ -100,7 +105,7 @@ proven lab copy (0 differing files). Details: [docs/HOW_IT_WORKS.md](docs/HOW_IT
 Makefile                 the day-1 steps in order (make help); a wrapper around ./kit, no restore
 kit                      entry point (bash): setup | doctor | identify | backup | verify-backup | copy | status | carrier | restore
 provision.sh             the flasher's entry point: deps | build | flash | verify | restore (sets the paths, runs provision/)
-provision/               the flasher: flash/ (runner, stages, tests), factory/ (the image factory, config, policy, third_party)
+provision/               the flasher: flash/ (runner, stages, tests), factory/ (the image factory, config, policy, microg, third_party)
 sources/                 what the image installs from source: posrelay/ (C, NDK), app/ (the POS Test app, Java), sepol/ (compat policy)
 bin/mtkp                 runs the patched mtkclient from build/ (manual use: MTK_FORCE_BYPASS=1 bin/mtkp --preloader PL ...)
 setup/                   setup.sh (packages, venv, mtkclient, hooks, flasher, doctor), requirements.txt (pinned),
@@ -110,6 +115,6 @@ mtkclient/               PIN.json (upstream commit + expected hashes), build_mtk
 lib/kitlib/              the kit: kitstages.py, carrier.py, cli.py + modules copied verbatim from the pipeline (SOURCES.md)
 tests/                   offline tests (fake device), run_tests.sh
 hooks/pre-commit         blocks per-unit data, ids, binaries
-docs/                    EVERY_UNIT, SETUP_LINUX, SETUP_MACOS, NEW_UNIT_RUNBOOK, RESTORE, CARRIER, HARD_RULES, TROUBLESHOOTING, HOW_IT_WORKS,
+docs/                    EVERY_UNIT, MICROG, SETUP_LINUX, SETUP_MACOS, NEW_UNIT_RUNBOOK, RESTORE, CARRIER, HARD_RULES, TROUBLESHOOTING, HOW_IT_WORKS,
                          BACKUP_FORMAT, TIMELINE, DECISIONS
 ```

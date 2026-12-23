@@ -69,6 +69,51 @@
       "sha256": "d143da7c0f155a67590983c7ff7f7c181c0ebaf350b37a28b34198c6b4b9a5d2",
       "file": "downloads/setools-4.6.0.tar.gz",
       "untar_to": "src/setools-4.6.0"
+    },
+    "microg-gms": {
+      "what": "microG Services 0.3.19.252432 (com.google.android.gms), signed by the microG project",
+      "optional": "microg",
+      "url": "https://github.com/microg/GmsCore/releases/download/v0.3.19.252432/com.google.android.gms-252432038.apk",
+      "size": 108649515,
+      "sha256": "9538d04e2a9dec0d4bc6bf1fdc6f10fa1d538633b5c2bef828f4225ab3fe2390",
+      "file": "downloads/com.google.android.gms-252432038.apk",
+      "copy_to": "microg/com.google.android.gms-252432038.apk"
+    },
+    "microg-vending": {
+      "what": "microG Companion 0.3.19.52225 (com.android.vending), signed by the microG project",
+      "optional": "microg",
+      "url": "https://github.com/microg/GmsCore/releases/download/v0.3.19.252432/com.android.vending-85222538.apk",
+      "size": 4219114,
+      "sha256": "8d4cd000ea32321e6a26f5aa81781d38f9a245420a46061122564b7d284fc82e",
+      "file": "downloads/com.android.vending-85222538.apk",
+      "copy_to": "microg/com.android.vending-85222538.apk"
+    },
+    "aurora-store": {
+      "what": "Aurora Store 4.8.4 (com.aurora.store), F-Droid build",
+      "optional": "microg",
+      "url": "https://f-droid.org/repo/com.aurora.store_76.apk",
+      "size": 9360088,
+      "sha256": "fd9c75d90d0f4a7c132b9b4a5a2cf1992a45e03b8d8ff988b7dcfbc0db2c4d11",
+      "file": "downloads/com.aurora.store_76.apk",
+      "copy_to": "microg/com.aurora.store_76.apk"
+    },
+    "smali": {
+      "what": "smali 3.0.10: assembles the patched services.jar dex",
+      "optional": "microg",
+      "url": "https://github.com/baksmali/smali/releases/download/3.0.10/smali-3.0.10-fat-release.jar",
+      "size": 5384623,
+      "sha256": "32fa0e88a6c397b3922201adf5f3e534fbaed5a663c71d0c558c3ddce0af844a",
+      "file": "downloads/smali-3.0.10-fat-release.jar",
+      "copy_to": "microg/smali-3.0.10-fat-release.jar"
+    },
+    "baksmali": {
+      "what": "baksmali 3.0.10: disassembles and re-checks the services.jar dex",
+      "optional": "microg",
+      "url": "https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar",
+      "size": 4447943,
+      "sha256": "37ae4a41a8886e15c20b8362fa4250f96bbdb55e1a608199ad8b5dff068b588f",
+      "file": "downloads/baksmali-3.0.10-fat-release.jar",
+      "copy_to": "microg/baksmali-3.0.10-fat-release.jar"
     }
   }
 }

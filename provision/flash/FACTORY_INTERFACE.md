@@ -57,6 +57,8 @@ if present.
 - `write_order` (vbmeta_b, vbmeta_system_b, vbmeta_vendor_b, vbmeta_a, vbmeta_system_a,
   vbmeta_vendor_a, init_boot, super, [logo_b, logo_a,] misc): followed exactly, then the metadata/userdata
   wipes. It must name exactly the images given (the logos only when present).
+- microG (2026-12-22, `--microg`): changes only the content of `system` inside `super.img` (about 140 MB larger);
+  no extra artifacts and no change to the write order.
 - Boot logo (2026-12-19, `--logo`): `logo_<s>.img` = the unit's own `logo_<s>.bin` (full partition
   size) with the entries equal to entry 0 replaced; `logo_preview.png` and `logo_info.json` beside
   them. The flasher's `images.logo_check` compares each with the backup: same MTK header except the

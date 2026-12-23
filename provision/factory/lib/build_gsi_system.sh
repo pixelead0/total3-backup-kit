@@ -15,6 +15,7 @@
 #                           entries added with --apn are never dropped. Report: NAME.apn_changes.txt
 #   --replace-file SRC:DEST replace existing image file DEST with SRC, keeping DEST's mode/owner/xattrs
 #                           (repeatable), e.g. a patched plat_mac_permissions.xml
+#   --remove-file PATH      delete an existing regular file from the image (repeatable), e.g. a stale odex
 #   --no-default            never fall back to the built-in default target
 #
 # Usage:
@@ -83,6 +84,7 @@ APNS=()
 MKDIRS=()
 SETPROPS=()
 REPLACES=()
+REMOVES=()
 APN_DROP_CID=()
 APN_DROP_NUM=()
 NO_DEFAULT=0
@@ -114,6 +116,7 @@ while [ $# -gt 0 ]; do
     --mkdir) MKDIRS+=("${2:?}"); shift 2 ;;
     --set-prop) SETPROPS+=("${2:?}"); shift 2 ;;
     --replace-file) REPLACES+=("${2:?}"); shift 2 ;;
+    --remove-file) REMOVES+=("${2:?}"); shift 2 ;;
     --apn-drop-carrier-id) APN_DROP_CID+=("${2:?}"); shift 2 ;;
     --apn-drop-numeric) APN_DROP_NUM+=("${2:?}"); shift 2 ;;
     --no-default) NO_DEFAULT=1; shift ;;
@@ -489,6 +492,14 @@ for spec in "${REPLACES[@]+"${REPLACES[@]}"}"; do
   REPLACE_LOG+=("$r_src -> $r_dest sha256=$(sha256sum "$r_snap" | cut -d' ' -f1)")
 done
 
+# ---------------------------------------------------------------- 3b''''. removals (--remove-file)
+for r_path in "${REMOVES[@]+"${REMOVES[@]}"}"; do
+  check_path "$r_path"
+  [ "$(img_type "$r_path")" = regular ] || die "--remove-file: $r_path is not an existing regular file"
+  log "removing $r_path"
+  c=$WORK/cmd.rm.$RANDOM$RANDOM; echo "rm $r_path" >"$c"; dbg_w "$c"
+done
+
 # ---------------------------------------------------------------- 3c. extra files
 for spec in "${EXTRA[@]+"${EXTRA[@]}"}"; do
   IFS=: read -r e_src e_dest e_mode e_uid e_gid e_label <<<"$spec"
@@ -650,6 +661,10 @@ while IFS=$'\t' read -r dest mode uid gid label local; do
   cmp -s "$WORK/verify.bin" "$local" || die "verify: $dest content differs"
   echo "  ok  $dest  $mode $uid:$gid $label  sha256=$(sha256sum "$local" | cut -c1-16)"
 done < <(tac "$CHANGES" | awk -F'\t' '!seen[$1]++' | tac)
+for r_path in "${REMOVES[@]+"${REMOVES[@]}"}"; do
+  [ -z "$(img_type "$r_path")" ] || die "verify: $r_path is still in the image"
+  echo "  ok  $r_path removed"
+done
 if [ -f "$WORK/dirs.tsv" ]; then
   while IFS=$'\t' read -r dest mode uid gid label _; do
     [ "$(img_type "$dest")" = directory ] || die "verify: dir $dest missing"
@@ -699,6 +714,7 @@ rm -f "$OUT_DIR/$NAME.apn_changes.txt"
   for a in "${MKDIR_LOG[@]+"${MKDIR_LOG[@]}"}"; do echo "mkdir          $a"; done
   for a in "${SETPROP_LOG[@]+"${SETPROP_LOG[@]}"}"; do echo "set_prop       $a"; done
   for a in "${REPLACE_LOG[@]+"${REPLACE_LOG[@]}"}"; do echo "replace_file   $a"; done
+  for a in "${REMOVES[@]+"${REMOVES[@]}"}"; do echo "remove_file    $a"; done
   echo "shrink         $SHRINK (margin ${MARGIN_MB} MiB)"
   echo "final_blocks   $FINAL_BLOCKS x $BS = $((FINAL_BLOCKS * BS)) bytes ($((FINAL_BLOCKS * BS / 512)) sectors)"
   echo "features_removed ${REMOVED_FEAT}"

@@ -82,6 +82,16 @@ applies a small debug overlay to this same `user` GSI (see section 6).
 A different sha256 is logged as a NOTE in `build.log` and every input sha256 is recorded in
 `artifacts/inputs.tsv`.
 
+Only with `--microg` (fetched by `setup/fetch.py --microg` into `$TOTAL3_CACHE/microg/`; here a different sha256
+**stops** the build):
+
+| Input | Version | Signer checked |
+|---|---|---|
+| microG Services, Companion | 0.3.19.252432, 0.3.19.52225 | microG project `9bd06727…` |
+| Aurora Store | 4.8.4 (F-Droid build) | F-Droid `5c83c767…` |
+| smali, baksmali | 3.0.10 | - |
+| `services.jar`, `framework-res.apk` | from the GSI | `services.jar` pinned in `microg/patch_services.py` |
+
 ## 5. Only when rebuilding components
 
 | Component | Needs |
@@ -106,6 +116,9 @@ A different sha256 is logged as a NOTE in `build.log` and every input sha256 is 
   sampling never runs), and `/system/etc/init/clip_ui_workarounds.rc` +
   `/system/etc/clip_ui_workarounds.sh` (oneshot, uid shell, `u:r:shell:s0`) setting
   window/transition/animator animation scales to 0 after every boot. No policy change is needed.
+- **microG (either profile, OFF by default; `--microg` adds it):** `microg/prepare_microg.sh` patches
+  `services.jar`, removes its stale compiled files, and adds microG, Aurora Store and their permission files.
+  No SELinux rules change: the GSI already gives microG's package name the `gmscore_app` domain.
 - **lab**: clean plus a debug overlay, each item listed in `artifacts.manifest`:
   `/system/build.prop` `ro.debuggable=1` (only that line; `ro.build.type` stays `user`, `ro.secure=1`,
   `ro.adb.secure=1`), `/system/xbin/su` (04750 root:shell, `su_exec`), `lab_debug.cil` appended to

@@ -269,6 +269,17 @@ class E2E(unittest.TestCase):
         st = json.load(open(os.path.join(self.units, UID, "stages.json")))
         self.assertEqual(st["build"]["carrier"], self.carrier)
 
+    def test_build_microg_is_opt_in(self):
+        """The factory gets --microg only when asked for, and once."""
+        self.prepare()
+        self.run_stage("identify")
+        self.run_stage("backup")
+        rc, out = self.run_stage("build", "--dry-run")
+        self.assertNotIn("--microg", out)
+        for args in (("--microg",), ("--microg", "--factory-arg=--microg")):
+            rc, out = self.run_stage("build", "--dry-run", *args)
+            self.assertEqual(out.count("--microg"), 1)
+
     def test_dry_run_executes_nothing(self):
         self.prepare()
         self.run_stage("identify")
