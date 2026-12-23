@@ -2,8 +2,8 @@
 
 **Back up a Clip Total 3 POS terminal's original firmware, then replace it with the official AOSP 15 GSI
 built against that unit's own stock firmware, and be able to put the original back.** Linux (x86_64) is
-the reference host and the only one for the flasher; the backup side (`./kit`) also runs on macOS, where
-`identify`, `backup` and `verify-backup` are proven and `restore` is not ([docs/SETUP_MACOS.md](docs/SETUP_MACOS.md)).
+the reference host and the only one that builds the image; the backup side (`./kit`) also runs on macOS, where
+`identify`, `backup`, `verify-backup` and `./provision.sh flash`/`verify` are proven and `restore` is not ([docs/SETUP_MACOS.md](docs/SETUP_MACOS.md)).
 One device model only: the Clip "Total 3" (Kozen K1352, MediaTek MT6768, eMMC, Android 15,
 Virtual A/B). It is not for the Total 2, the P8 (MT6765) or anything else.
 
@@ -16,6 +16,7 @@ Two tools in one repo, sharing one per-unit folder:
   Nothing proprietary or binary is in the repo.
 
 The step-by-step guide for every unit, from the sealed box to the flashed image: **[docs/EVERY_UNIT.md](docs/EVERY_UNIT.md)**.
+With the cable on a Mac and the build on a Linux machine: **[docs/GUIDE_MAC_AND_LINUX.md](docs/GUIDE_MAC_AND_LINUX.md)**.
 
 ## Quick start (a new unit, a fresh Linux box)
 

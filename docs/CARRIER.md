@@ -93,8 +93,10 @@ included; `provision.sh build` and `build_artifacts.sh` stop with an error witho
 Before K37 a build without `--carrier` silently got the AT&T IoT entry; unit 2 was flashed with such an
 image and had no mobile data until its APN was added by hand (K36). Proven by a build for a SIM of another
 carrier (one stock entry, roaming default on): the image check passed. The `carrier.json` APN (Vialterna
-`internet.oxio.com`, roaming) was seen to attach on unit 2, added at runtime; **an image built with
-`--carrier` has not yet been flashed and seen to attach.**
+`internet.oxio.com`, roaming) was seen to attach on unit 2, added at runtime. **An image built with
+`--carrier` was proven on another running unit 2026-12-20** (the one flashed from macOS): flashed, the SIM
+registered (roaming), the entry is the preferred APN and mobile data connected (`provision.sh verify`:
+`data_connected` and `ping` OK).
 
 ## 6. Roaming SIMs
 

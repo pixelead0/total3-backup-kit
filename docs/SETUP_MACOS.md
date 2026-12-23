@@ -3,6 +3,9 @@
 The kit detects macOS by itself (`uname -s` = `Darwin`, `sys.platform == "darwin"`) and applies the macOS
 branches; nothing changes on Linux. Checked on macOS 27.0.1, Apple silicon (arm64), 2026-12-20.
 
+The whole route for one unit, step by step (Mac for the device, a Linux machine for the build):
+[GUIDE_MAC_AND_LINUX.md](GUIDE_MAC_AND_LINUX.md).
+
 **What is proven on macOS and what is not** (2026-12-20)
 
 | | State |
@@ -13,8 +16,10 @@ branches; nothing changes on Linux. Checked on macOS 27.0.1, Apple silicon (arm6
 | `identify` (two read-only BROM sessions) | **proven on a unit**: preloader dumped from SRAM in 25 s, DA session in 1 min 06 s (GPT, seccfg, misc, boot1, seccfg hash check) |
 | `backup` | **proven on a unit**: 116 reads, 11.0 GiB in 20 min 03 s (about 10 MB/s), one attempt |
 | `verify-backup` | **proven on a unit**: 49 reads, 1.2 GiB in 4 min 53 s, 49 identical, 0 mismatch |
-| `restore` (the only write) | never run end to end on any host; do not make a Mac its first run |
-| `./provision.sh` (build, flash) | not on macOS: build on Linux x86_64 or in the container (§6) |
+| `./provision.sh flash` (writes the unit) | **proven on a unit**: 90 of 90 ops verified, 2.6 GiB in one 15 min 04 s session (clean seccfg unlock, 3 vbmeta, init_boot, `super` in 83 slices, misc, head wipes); the unit booted the image |
+| `./provision.sh verify` | **proven on a unit**: all 10 lab checks OK (run it a minute after boot: the first try, seconds after boot, failed only the two mobile-data checks) |
+| `./provision.sh build`, the flasher half of `./kit setup` | not on macOS: Linux x86_64. Build on a Linux machine or in the container (`setup/container/README.md`), then copy `artifacts/` back (§6) |
+| `restore` | never run end to end on any host; do not make a Mac its first run |
 
 The Linux lab box stays the reference host. `doctor` on macOS prints a WARN line with this state.
 
@@ -105,8 +110,8 @@ Practical notes from the first sessions:
 **Apple silicon, 2026-12-22:** the container image did not build under OrbStack: pacman's sandbox fails under
 emulation (`error restricting syscalls via seccomp: 22`). Use a Linux x86_64 machine there.
 
-The flasher does not run on macOS (no `lpmake`/`avbtool`/setools packages; the pinned NDK and SDK
-build-tools are Linux x86_64 builds). On the Mac, take the unit through `./kit carrier --unit $U`: it must
+The **image factory** (`./provision.sh build`) does not run on macOS (no `lpmake`/`avbtool`/setools packages; the
+pinned NDK and SDK build-tools are Linux x86_64 builds); `./provision.sh flash` and `verify` do. On the Mac, take the unit through `./kit carrier --unit $U`: it must
 end with status `decided` (`EVERY_UNIT.md` Part B). Its `carrier.json` lies in the unit folder next to the
 backup.
 

@@ -16,21 +16,43 @@
 #   GRACE=40         seconds for YES=1 (--unplug-grace)
 #   ARGS="..."       extra options for ./kit, e.g. ARGS="--dry-run" or ARGS="--full"
 #
-# 'restore' is deliberately not a target: it is the only command that writes to the unit. Run it by hand
-# after reading docs/RESTORE.md.
+# The flasher's no-device steps (docs/EVERY_UNIT.md part C):
+#   make build UNIT=...           ./provision.sh build with the unit's carrier.json, on this machine
+#   make flash-dry UNIT=...       ./provision.sh flash --dry-run: prints the plan, touches nothing
+#   make image                    build the flasher container image (setup/container/Containerfile)
+#   make image-rebuild            the same from scratch (no cache, fresh base image)
+#   make container-setup          the full ./kit setup inside the container
+#   make container-build UNIT=... ./provision.sh build inside the container
+#   make container-test           the kit's and the flasher's offline tests inside the container
+#   PROFILE=lab|clean (default lab), ENGINE=docker|podman (default docker), IMAGE=name
+# The container is for hosts where the flasher does not run natively (setup/container/README.md); use a
+# checkout that was not set up on macOS.
+#
+# 'flash' and 'restore' are deliberately not targets: they are the commands that write to the unit. Run
+# them by hand after reading docs/EVERY_UNIT.md part D and docs/RESTORE.md.
 
 KIT   := ./kit
 GRACE ?= 40
 UNITOPT := $(if $(UNIT),--unit $(UNIT),)
 YESOPT  := $(if $(YES),--yes --unplug-grace $(GRACE),)
 RUN = $(KIT) $(1) $(UNITOPT) $(YESOPT) $(ARGS)
+PROFILE ?= lab
+ENGINE  ?= docker
+IMAGE   ?= total3-flasher:arch
+CRUN    := TOTAL3_ENGINE=$(ENGINE) TOTAL3_IMAGE=$(IMAGE) setup/container/run.sh
+UNITS_ROOT := $(or $(CLIP_UNITS_ROOT),$(HOME)/clip_units)
+UNIT_ID  = $(or $(UNIT),$(shell cat $(UNITS_ROOT)/.last_unit 2>/dev/null))
+CARRIER  = $(UNITS_ROOT)/$(UNIT_ID)/carrier.json
+BUILDARGS = build --unit $(UNIT_ID) --profile $(PROFILE) --carrier $(CARRIER) $(ARGS)
 
-.PHONY: help setup doctor test identify backup verify verify-offline copy carrier status secure all
+.PHONY: help setup doctor test identify backup verify verify-offline copy carrier status secure all \
+        build flash-dry image image-rebuild container-setup container-build container-test need-unit
 
 help:
 	@sed -n '/^#/!q;p' Makefile | sed 's/^# \{0,1\}//'
 	@echo
 	@echo "targets: setup doctor test identify backup verify verify-offline copy carrier status secure all"
+	@echo "         build flash-dry image image-rebuild container-setup container-build container-test"
 
 setup:
 	$(KIT) setup $(ARGS)
@@ -78,3 +100,29 @@ all:
 	@test -n "$(TO)" || { echo "all: set TO=/some/other/dir"; exit 2; }
 	$(MAKE) identify
 	$(MAKE) secure
+
+need-unit:
+	@test -n "$(UNIT_ID)" || { echo "set UNIT=k1352-... (no last identified unit in $(UNITS_ROOT))"; exit 2; }
+	@test -f "$(CARRIER)" || { echo "no $(CARRIER): run 'make carrier' first (the image needs the SIM's APN)"; exit 2; }
+
+build: need-unit
+	./provision.sh $(BUILDARGS)
+
+flash-dry: need-unit
+	./provision.sh flash --unit $(UNIT_ID) --profile $(PROFILE) --dry-run $(ARGS)
+
+image:
+	$(ENGINE) build --platform linux/amd64 -t $(IMAGE) -f setup/container/Containerfile setup/container
+
+image-rebuild:
+	$(ENGINE) build --platform linux/amd64 --no-cache --pull -t $(IMAGE) -f setup/container/Containerfile setup/container
+
+container-setup:
+	$(CRUN) ./kit setup $(ARGS)
+
+container-build: need-unit
+	$(CRUN) ./provision.sh $(BUILDARGS)
+
+container-test:
+	$(CRUN) bash tests/run_tests.sh
+	$(CRUN) bash provision/flash/tests/run_tests.sh
