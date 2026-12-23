@@ -280,7 +280,7 @@ static int uid_allowed(uid_t uid, char *who, size_t whosz)
     if (uid == AID_SYSTEM) { snprintf(who, whosz, "system"); return 1; }
 
     char allow[MAX_ALLOW][256];
-    int nallow = 0;
+    int nallow = 0, any = 0;   /* any: a line "*" = every installed app (lab images only) */
     FILE *f = fopen(cfg.allow_path, "re");
     if (!f) {
         LOGW("allow file %s: %s", cfg.allow_path, strerror(errno));
@@ -293,11 +293,12 @@ static int uid_allowed(uid_t uid, char *who, size_t whosz)
         char *p = line; while (*p == ' ' || *p == '\t') p++;
         char *e = p + strlen(p); while (e > p && (e[-1] == '\n' || e[-1] == '\r' || e[-1] == ' ' || e[-1] == '\t')) *--e = 0;
         if (!*p) continue;
+        if (strcmp(p, "*") == 0) { any = 1; continue; }
         if (!valid_pkg(p)) { LOGW("allow file: ignoring invalid entry '%.64s'", p); continue; }
         if (nallow < MAX_ALLOW) { snprintf(allow[nallow], sizeof allow[0], "%s", p); nallow++; }
     }
     fclose(f);
-    if (nallow == 0) return 0;
+    if (nallow == 0 && !any) return 0;
 
     f = fopen(cfg.pkglist_path, "re");
     if (!f) {
@@ -316,6 +317,8 @@ static int uid_allowed(uid_t uid, char *who, size_t whosz)
         unsigned long pu = strtoul(us, &end, 10);
         if (errno || *end || pu > UINT32_MAX) continue;
         if ((uid_t)pu != uid) continue;
+        /* "*" admits app uids only (AID_APP_START..AID_APP_END), never shell, radio or other system uids */
+        if (any && uid >= 10000 && uid <= 19999) { snprintf(who, whosz, "%s", pkg); ok = 1; break; }
         for (int i = 0; i < nallow; i++) {
             if (strcmp(pkg, allow[i]) == 0) { snprintf(who, whosz, "%s", pkg); ok = 1; break; }
         }

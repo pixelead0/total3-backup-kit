@@ -16,7 +16,7 @@
 #   --out          output directory; per-unit data, keep it under provision/out/ (never commit)
 #   --lab-adbkey   adb PUBLIC key file(s) to pre-authorise (lab only; default ~/.android/adbkey.pub)
 #   --slot         force the target slot (default: auto-detected, see extract_unit_parts.sh)
-#   --pos-app PKG:CERTFILE  one more app allowed to use the readers through posrelay (repeatable). PKG is
+#   --pos-app PKG:CERTFILE  (clean only; a lab image admits every app) one more app allowed to use the readers through posrelay (repeatable). PKG is
 #                  its package name; CERTFILE holds its signing certificate as hex DER (what
 #                  'apksigner verify --print-certs-pem' prints, converted; docs/POS_APPS.md). The app is NOT
 #                  put in the image (install it with adb): only its identity is. Per app: PKG in
@@ -93,6 +93,7 @@ case "$PROFILE" in clean|lab) ;; *) die "--profile must be clean or lab";; esac
 case "$SLOT" in auto|a|b) ;; *) die "--slot must be a or b";; esac
 [ -z "$GSI_IMG" ] || [ -z "$GSI_ZIP" ] || die "give --gsi-img or --gsi-zip, not both"
 [ "$PROFILE" = lab ] || [ ${#ADBKEYS[@]} -eq 0 ] || die "--lab-adbkey is only valid with --profile lab"
+[ "$PROFILE" = clean ] || [ ${#POS_APPS[@]} -eq 0 ] || die "--pos-app is only for --profile clean: a lab image already lets every app use the hardware (K44)"
 # The APN entry of the image: the one in --carrier FILE. No default carrier (K37).
 [ -n "$CARRIER" ] || die "--carrier CARRIER.JSON is required: the unit's carrier.json from './kit carrier' (no default carrier)"
 [ -f "$CARRIER" ] || die "--carrier: no such file: $CARRIER (run ./kit carrier first)"
@@ -195,7 +196,7 @@ for f in "$POSRELAY/out/posrelay" "$POSRELAY/etc/posrelay.rc" "$POSRELAY/etc/pos
          "$POSRELAY/sepolicy/202404.compat.cil" "$POSRELAY/sepolicy/file_contexts" "$POSRELAY/sepolicy/seapp_contexts"; do
   [ -f "$f" ] || die "posrelay input missing: $f (the posrelay workstream must provide its README install manifest files)"
 done
-expect posrelay_bin "$POSRELAY/out/posrelay" c877568c3befd29db511812ab1040444d222ac371d1d622967bd9adbe7c8a086
+expect posrelay_bin "$POSRELAY/out/posrelay" 8cd54bdc85a60ab90da95e4c91ad4baca985772b747cc08665ce6a91e8d1b633
 expect posrelay_rc "$POSRELAY/etc/posrelay.rc" f25748fcd4965e07e64502af9fa5ad4cddfe43248dce7d489dacfe58454c1ec5
 expect posrelay_allow "$POSRELAY/etc/posrelay.allow" c064c07dfee609cdef79319983b59429356eb1e7c5cc76b83b26b36f5105965f
 expect posrelay_compat_cil "$POSRELAY/sepolicy/202404.compat.cil" e6aaea2a3738e376171923f40e9ac454da4827e83baabd5a880e3f923554eb4a
@@ -277,7 +278,15 @@ print('plat_mac_permissions.xml: %d -> %d signers (+ posclient)' % (len(root.fin
 PY
 xmllint --noout "$S/plat_mac_permissions.xml" || die "patched plat_mac_permissions.xml is not well-formed"
 # ---- extra POS apps (--pos-app PKG:CERTFILE): allow list, <signer> + seinfo, seapp line. No APK is installed.
-cp "$POSRELAY/etc/posrelay.allow" "$S/posrelay.allow"
+cp "$POSRELAY/etc/posrelay.allow" "$S/posrelay.allow"; cp "$POSRELAY/etc/posrelay.rc" "$S/posrelay.rc"
+if [ "$PROFILE" = lab ]; then   # ---- lab: every installed app may use the hardware, PED commands included (K44)
+  [ "$(sha256sum "$POSRELAY/out/posrelay" | cut -d' ' -f1)" != c877568c3befd29db511812ab1040444d222ac371d1d622967bd9adbe7c8a086 ] \
+    || die "$POSRELAY/out/posrelay is the build from before K44 and ignores '*': run setup/build_sources.sh --force"
+  printf '# lab profile: every installed app\n*\n' >>"$S/posrelay.allow"
+  sed -i 's|^service posrelay /system/bin/posrelay$|& -P|' "$S/posrelay.rc"
+  grep -qx 'service posrelay /system/bin/posrelay -P' "$S/posrelay.rc" || die "could not add -P to the lab posrelay.rc"
+  log "NOTE: lab: every installed app may use the readers, printer, front display and PED commands"
+fi
 if [ ${#POS_APPS[@]} -gt 0 ]; then
   python3 -I - "$S/plat_mac_permissions.xml" "$S/seapp_contexts" "$S/posrelay.allow" "$S/pos_apps.tsv" "${POS_APPS[@]}" <<'PY' || die "--pos-app failed"
 import hashlib, re, sys
@@ -358,7 +367,7 @@ BUILD_ARGS=(--src "$GSI" --out "$OUT/system" --name system --no-default
   --extra-file "$OEM_POS_DIR/lib/lib-xc-posil.so:/system/lib/lib-xc-posil.so:0644:0:0:u:object_r:system_lib_file:s0"
   --extra-file "$S/xc-posild.rc:/system/etc/init/xc-posild.rc:0644:0:0:u:object_r:system_file:s0"
   --extra-file "$POSRELAY/out/posrelay:/system/bin/posrelay:0755:0:2000:u:object_r:posrelay_exec:s0"
-  --extra-file "$POSRELAY/etc/posrelay.rc:/system/etc/init/posrelay.rc:0644:0:0:u:object_r:system_file:s0"
+  --extra-file "$S/posrelay.rc:/system/etc/init/posrelay.rc:0644:0:0:u:object_r:system_file:s0"
   --extra-file "$S/posrelay.allow:/system/etc/posrelay.allow:0644:0:0:u:object_r:system_file:s0"
   --mkdir "/system/app/PosTest:0755:0:0:u:object_r:system_file:s0"
   --extra-file "$APP:/system/app/PosTest/PosTest.apk:0644:0:0:u:object_r:system_file:s0"
@@ -485,13 +494,18 @@ chk_file() {  # path mode uid gid label
     chk_file /system/etc/lab/adb_keys 0644 0 0 u:object_r:system_file:s0
     debugfs -R 'cat /system/build.prop' "$SYSIMG" 2>/dev/null | grep -qx 'ro.debuggable=1' || die "lab: ro.debuggable is not 1"
     echo "  ok /system/build.prop ro.debuggable=1 (ro.secure/ro.adb.secure/ro.build.type unchanged)"
+    debugfs -R 'cat /system/etc/posrelay.allow' "$SYSIMG" 2>/dev/null | grep -qxF '*' || die "lab: posrelay.allow does not admit every app"
+    debugfs -R 'cat /system/etc/init/posrelay.rc' "$SYSIMG" 2>/dev/null | grep -qx 'service posrelay /system/bin/posrelay -P' || die "lab: posrelay runs without -P"
+    echo "  ok lab: posrelay admits every installed app, PED commands forwarded"
   else
     for p in /system/xbin/su /system/etc/init/lab_adb.rc /system/etc/lab; do
       debugfs -R "stat $p" "$SYSIMG" 2>&1 | grep -q 'File not found' || die "clean image contains $p"
     done
     debugfs -R 'cat /system/build.prop' "$SYSIMG" 2>/dev/null | grep -qx 'ro.debuggable=0' || die "clean: ro.debuggable is not 0"
     grep -q 'lab_debug.cil' "$S/202404.compat.cil" && die "clean compat cil contains lab rules"
-    echo "  ok clean: no su, no lab rc/keys, ro.debuggable=0, no lab policy"
+    ! debugfs -R 'cat /system/etc/posrelay.allow' "$SYSIMG" 2>/dev/null | grep -qxF '*' || die "clean: posrelay.allow admits every app"
+    debugfs -R 'cat /system/etc/init/posrelay.rc' "$SYSIMG" 2>/dev/null | grep -qx 'service posrelay /system/bin/posrelay' || die "clean: unexpected posrelay options"
+    echo "  ok clean: no su, no lab rc/keys, ro.debuggable=0, no lab policy, posrelay restricted to listed apps"
   fi
   for a in /system/etc/apns-conf.xml /system/product/etc/apns-conf.xml; do
     debugfs -R "cat $a" "$SYSIMG" 2>/dev/null >"$WORK/apn.xml"
@@ -649,7 +663,7 @@ M=$ART/artifacts.manifest
   echo "# artifacts.manifest - Clip Total 3 (Kozen K1352 / MT6768) image factory output"
   echo "# generated_utc        $(date -u +%FT%TZ)"
   echo "# factory              build_artifacts.sh sha256=$(sha "$0") extract_unit_parts.sh sha256=$(sha "$HERE/extract_unit_parts.sh")"
-  echo "# profile              $PROFILE$([ "$PROFILE" = lab ] && echo '  (DEBUG OVERLAY: adb root + /system/xbin/su; root for anyone with adb; NEVER for production)')"
+  echo "# profile              $PROFILE$([ "$PROFILE" = lab ] && echo '  (DEBUG OVERLAY: every app may use the POS hardware, PED included; adb root + /system/xbin/su; root for anyone with adb; NEVER for production)')"
   echo "# unit_backup          $BK"
   echo "# slot                 _$SLOT ($SLOT_REASON); other slot _$OTHER_SLOT left empty"
   echo "# gsi_source           $GSI sha256=$(sha "$GSI")"

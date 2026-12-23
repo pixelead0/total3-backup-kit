@@ -149,8 +149,9 @@ def start_relay():
     return wait_for(lambda: "using init control socket" in relay_log(), 10)
 
 
-def as_nobody_probe():
-    r = subprocess.run(["sudo", "-n", "-u", "nobody", "/usr/bin/python3", "-I", os.path.join(T, "client.py"), "probe", SOCK],
+def as_nobody_probe(uid=None):   # uid: any number, it needs no account (setpriv, util-linux)
+    who = ["-u", "nobody"] if uid is None else ["setpriv", "--reuid=%d" % uid, "--regid=%d" % uid, "--clear-groups"]
+    r = subprocess.run(["sudo", "-n"] + who + [ "/usr/bin/python3", "-I", os.path.join(T, "client.py"), "probe", SOCK],
                        capture_output=True, text=True, timeout=30)
     try:
         return json.loads(r.stdout.strip().splitlines()[-1])
@@ -380,6 +381,20 @@ def run():
     open(ALLOW, "w").write("# empty allow list\n")
     pr = as_nobody_probe()
     check("T10d same uid rejected again when the allow file no longer lists the package", pr["result"] == "eof")
+    # "*" (lab images, K44): every installed app, by uid range; never a non-app uid, never an unknown one
+    open(ALLOW, "w").write("*\n")
+    pr = as_nobody_probe()
+    check("T10e '*': uid 65534 is not an app uid: rejected", pr["result"] == "eof")
+    pr = as_nobody_probe(10777)
+    check("T10f '*': app uid not in packages.list: rejected", pr["result"] == "eof")
+    open(PKGS, "w").write(PKG_ALLOW + "com.example.any 10777 0 /data/user/0/com.example.any default:targetSdkVersion=36 none\n")
+    pr = as_nobody_probe(10777)
+    check("T10g '*': any installed app accepted, logged by name",
+          pr["result"] == "events" and "(com.example.any) accepted" in relay_log(), str(pr["result"]))
+    wait_for(lambda: "session end" in relay_log().splitlines()[-1], 3)
+    open(ALLOW, "w").write("com.clip.postest\n")
+    pr = as_nobody_probe(10777)
+    check("T10h without '*' the same app is rejected", pr["result"] == "eof")
     open(ALLOW, "w").write("com.clip.postest\n")
 
     # T11 posild not up yet -> retry with backoff

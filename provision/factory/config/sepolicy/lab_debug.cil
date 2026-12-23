@@ -81,3 +81,12 @@
 (typetransition dumpstate su_exec process su)
 ;; Not restored, because su is the SOURCE and permissive anyway: su -> dumpstate/incident/odrefresh/perfetto
 ;; auto-transitions (those tools simply run in su from a root shell).
+
+;; ---- every ordinary app may use the POS hardware (K44, 2026-12-22) ------------------------
+;; untrusted_app_all = every untrusted_app_NN domain (any target SDK, any package, any signing key).
+;; Same rights as pos_client_app: the posrelay socket, the front display and its power/brightness.
+;; posrelay's own list is "*" on lab images. posild itself stays reachable by posrelay only.
+(allow untrusted_app_all posrelay_socket (sock_file (write getattr)))
+(allow untrusted_app_all posrelay (unix_stream_socket (connectto)))
+(allow untrusted_app_all sublcm_device (chr_file (open read write getattr)))
+(allow untrusted_app_all sysfs_sublcm_ctl (file (open read write getattr)))

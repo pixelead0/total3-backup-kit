@@ -97,7 +97,7 @@ Only with `--microg` (fetched by `setup/fetch.py --microg` into `$TOTAL3_CACHE/m
 | Component | Needs |
 |---|---|
 | `su` (lab profile; built every lab run by `lib/build_su.sh`) | **Android NDK r27c** (27.2.12479018) in `$TOTAL3_CACHE/android-ndk-r27c`, fetched by setup (override `NDK=`). Source: `third_party/su/su.cpp`, unmodified AOSP `system/extras/su/su.cpp` (android15-qpr2-release, sha256 `f82a9b9a…07d8`); output is byte-reproducible. |
-| posrelay | NDK r27c (`sources/posrelay/build.sh`, run by `setup/build_sources.sh`; byte-reproducible: `c877568c…`). Not rebuilt by the factory. |
+| posrelay | NDK r27c (`sources/posrelay/build.sh`, run by `setup/build_sources.sh`; byte-reproducible: `8cd54bdc…`; before K44 `c877568c…`). Not rebuilt by the factory. |
 | app v2 | JDK 17+ (`java-runtime-common` / `jdk17-openjdk`; Debian `openjdk-17-jdk`), Android SDK `android-30` platform + build-tools 37.0.0 (fetched by setup), signed with this machine's key (`sources/app/build.sh`, run by `setup/build_sources.sh`). Not rebuilt by the factory. |
 | tests of `su` on the host | `qemu-user` (`qemu-aarch64`), optional |
 

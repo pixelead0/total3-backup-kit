@@ -88,7 +88,7 @@ the root shell's binder calls (both **[pending]**). It is not flashed yet.
 | SIM mobile data | Android telephony; APN baked into the image | **[V]** |
 | Wi-Fi, Bluetooth | Android APIs | present **[V]**; not exercised by POS Test |
 | Touch, main display | Android | **[V]** |
-| PIN pad, PED, keys, PIN entry | — | **Out of scope. Never.** |
+| PIN pad, PED, keys, PIN entry | POSIL 63, 86, 128–157, 241, 65528–65535 | blocked on clean images; open on lab images (K44), **untested** |
 | Beeper, LEDs (`SYS_SET_PARAM` tags) | POSIL 18 | **[RE]** value formats unknown; not on the app's allowlist; do not use |
 
 ## 3. Hard rules
@@ -98,9 +98,9 @@ These come from `CLAUDE.md` §6 and from live failures. An agent MUST follow all
 1. **NEVER send `SP_POWER` with `on = 0`** (command 2, ints `[1, 0]`). It marks the SP OFF in
    `xc-posild` and blocks everything. `posrelay` drops it, but do not rely on that. The only allowed
    form is `[1, 1]`.
-2. **NEVER send PED, PIN or key commands:** ids 63, 86, 128–157, 241, 65528–65535. They are out of
-   scope. `posrelay` refuses them with error 3. **NEVER send a PIN to a card** either (APDU
-   `VERIFY`, INS `0x20`).
+2. **PED, PIN and key commands** (ids 63, 86, 128–157, 241, 65528–65535) work on lab images only (K44);
+   on clean images `posrelay` refuses them with error 3. Some erase keys for good: read
+   [../POS_APPS.md](../POS_APPS.md) first. Test PINs only, also for a card's `VERIFY` (INS `0x20`).
 3. **Printer chunks: at most 20 raster lines** (1 + 960 bytes). A chunk over 4115 bytes aborts
    `xc-posild`. See [PRINTER.md](PRINTER.md).
 4. **Every request needs a unique serial.** A reused serial gets no reply (the daemon logs

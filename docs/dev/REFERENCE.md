@@ -40,7 +40,7 @@ RE facts: `research/diag_20261217/pos_re/POSIL_PROTOCOL_v2.md`.
 | 101 | 0x65 | ICCARD_ENABLE_AUTO_GET_RESPONSE | ints `[1, en]` | GeneralRsp | forward | no | **[RE]** |
 | 102 | 0x66 | ICCARD_EXEC_MEMORYCARD_CMD | bytes (TLVs) | GeneralRsp | forward | no | **[RE]** |
 | 112 / 113 | 0x70 / 0x71 | GET / SET_SP_DATETIME | void / bytes | GeneralRsp | forward | no | **[RE]** |
-| **63, 86, 128–157, 241, 65528–65535** | | **PED / PIN / keys / emulation** | — | — | **blocked** (error 3) | no | **Out of scope. NEVER send.** |
+| **63, 86, 128–157, 241, 65528–65535** | | **PED / PIN / keys / emulation** | — | — | **blocked** (error 3) on clean; forwarded on lab (K44) | no | untested; some erase keys (`docs/POS_APPS.md`) |
 
 Command ids are sent as `cmd & 0x0FFFFFFF` (spId 0). Ids not in this table fall back to a default
 handler in the daemon **[RE]**; do not probe them.

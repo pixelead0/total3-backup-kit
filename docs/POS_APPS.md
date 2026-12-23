@@ -1,6 +1,20 @@
-# More apps on the readers (`--pos-app`)
+# Apps on the POS hardware
 
-The image lets exactly one app talk to the card readers and the printer: the POS Test app it preinstalls
+- **Lab image: every installed app, nothing to configure** (K44). `adb install` any normally signed app, with any
+  package name, key or target SDK, and it can use the readers, the printer, the front display and the PED
+  commands. With `--microg`, that includes anything installed from Aurora Store.
+- **Clean image: only the apps named at build time**, with `--pos-app` (below). PED commands are blocked.
+
+On both, an app talks POSIL to `/dev/socket/posrelay` ([dev/TRANSPORT.md](dev/TRANSPORT.md)), one client at a
+time, and `SP_POWER(0)` is refused.
+
+**PED commands on a lab image.** 138, 157 and 241 erase keys; 129, 130, 139, 147, 65531 and 65535 write or manage
+them; 148 and 149 belong to the vendor's remote unlock. The keys live in the secure processor, not in the eMMC the
+kit backs up, so do not count on `restore` to bring them back. Use test cards and test PINs only.
+
+# Clean images: `--pos-app`
+
+A clean image lets exactly one app talk to the card readers and the printer: the POS Test app it preinstalls
 (`com.clip.postest`). Everything goes through `posrelay`, and three things in the image decide who may
 use it:
 
@@ -19,7 +33,7 @@ The factory option `--pos-app PKG:CERTFILE` (repeatable) adds the three entries 
 itself is **not** put in the image: install it with `adb install` as usual. Only its identity is.
 
 ```sh
-./provision.sh build --unit k1352-… --profile lab --carrier ~/clip_units/k1352-…/carrier.json \
+./provision.sh build --unit k1352-… --profile clean --carrier ~/clip_units/k1352-…/carrier.json \
   --factory-arg=--pos-app --factory-arg=com.example.reader:/path/to/cert.hex
 ```
 

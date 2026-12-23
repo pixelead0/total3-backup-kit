@@ -8,6 +8,11 @@ Division of labour (`CLAUDE.md` §3): image changes, builds that go into `super`
 device action are the orchestrator's job. An app developer writes the APK and states what the image
 must allow.
 
+## 0. Lab images: no gate (K44)
+
+On a lab image built since 2026-12-22 **every installed app** may use the posrelay socket, the front display and
+the PED commands. Skip to §6. The gates below are those of clean images and of older lab images.
+
 ## 1. The gates
 
 | Resource | What the caller needs |

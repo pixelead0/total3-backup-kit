@@ -31,5 +31,7 @@ learned the hard way on the first unit.
 10. Run the kit as your user, never with sudo.
 11. Never use a distro or pip mtkclient for this unit, and never update the pin without re-proving it
     (`mtkclient/PIN.json` → `docs/DECISIONS.md`).
-12. PED, PIN and key commands are out of scope for anything built on this work. Magstripe data is always
-    masked. (Not touched by this kit; listed so nobody adds them.)
+12. PED, PIN and key commands are blocked on **clean** images. On **lab** images they are open for testing
+    (K44, the user's decision). Some of them erase or replace keys inside the secure processor (138, 157, 241,
+    129, 130, 139, 147, 65531, 65535): the kit's backup covers the eMMC, and nothing here shows it can bring
+    those keys back. Test cards and test PINs only. Magstripe data is always masked.

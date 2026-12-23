@@ -217,15 +217,21 @@ acc allowed "$APP" u:object_r:posrelay_socket:s0 sock_file write
 acc allowed "$APP" u:r:posrelay:s0 unix_stream_socket connectto
 acc allowed "$APP" u:object_r:sublcm_device:s0 chr_file open,read,write
 acc allowed "$APP" u:object_r:sysfs_sublcm_ctl:s0 file open,read,write,getattr
-acc denied  "$UAPP" u:object_r:sysfs_sublcm_ctl:s0 file write
-acc denied  "$UAPP" u:object_r:sysfs_sublcm_ctl:s0 file open
 acc allowed u:r:vendor_init:s0 u:object_r:sysfs_sublcm_ctl:s0 file getattr,setattr
 acc allowed u:r:init:s0 u:object_r:sysfs_sublcm_ctl:s0 file getattr,setattr
 acc allowed u:r:zygote:s0 "$APP" process dyntransition
 acc denied  "$APP" u:r:xc-posild:s0 unix_stream_socket connectto
 acc denied  "$APP" u:object_r:posild_socket:s0 sock_file write
-acc denied  "$UAPP" u:r:posrelay:s0 unix_stream_socket connectto
-acc denied  "$UAPP" u:object_r:posrelay_socket:s0 sock_file write
+# ordinary apps: the POS hardware is open to all of them on lab images (K44), closed on clean ones
+for d in untrusted_app untrusted_app_32 untrusted_app_30 untrusted_app_29 untrusted_app_27 untrusted_app_25; do
+  ua=u:r:$d:s0:c149,c256,c512,c768; w=denied; [ "$PROFILE" = lab ] && w=allowed
+  acc $w "$ua" u:object_r:posrelay_socket:s0 sock_file write
+  acc $w "$ua" u:r:posrelay:s0 unix_stream_socket connectto
+  acc $w "$ua" u:object_r:sublcm_device:s0 chr_file open,read,write
+  acc $w "$ua" u:object_r:sysfs_sublcm_ctl:s0 file open,read,write
+  acc denied "$ua" u:object_r:posild_socket:s0 sock_file write
+  acc denied "$ua" u:r:xc-posild:s0 unix_stream_socket connectto
+done
 acc denied  u:r:system_app:s0 u:r:posrelay:s0 unix_stream_socket connectto
 # clip_ui_workarounds.rc: init starts /system/bin/sh as u:r:shell:s0, which runs `settings put global`
 acc allowed u:r:init:s0 u:r:shell:s0 process transition

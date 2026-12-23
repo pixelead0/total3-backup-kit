@@ -32,7 +32,8 @@ here was built and verified offline; nothing touched the device.
   `busy: rejecting ...` log line. It does not queue: the app sees EOF immediately instead of hanging.
 * **Peer check** (SO_PEERCRED): uid 0 and 1000 are always allowed. Any other uid must exactly equal
   the uid (user 0) of a package named in `/system/etc/posrelay.allow`. posrelay resolves that uid from
-  `/data/system/packages.list` again on every connect. A rejected peer never reaches posild.
+  `/data/system/packages.list` again on every connect. A rejected peer never reaches posild. A line `*`
+  admits every installed app (uid 10000-19999 found in `packages.list`): lab images only (K44).
 * **posild connection**: a fresh one per client session. posild resends 4096 and then the current
   4097 on every accept. posrelay retries the connect at 250 ms, doubling up to 4 s, for as long as
   the client stays connected. When either side closes, posrelay closes the other and goes back to
@@ -46,7 +47,7 @@ here was built and verified offline; nothing touched the device.
   as 0, because a short Parcel reads as 0. The client gets a synthetic reply with the same serial,
   shaped like the live void reply: `[0][serial][3 REQUEST_NOT_SUPPORTED][4][0][0][0][0]`. A count
   of 0 or less is forwarded, and posild rejects it itself.
-* **PED deny-list** (on by default; `-P` turns it off): cmds 63, 86, 128-157, 241 and 65528-65535
+* **PED deny-list** (on by default; `-P` turns it off, as the lab image does, K44): cmds 63, 86, 128-157, 241 and 65528-65535
   get the same synthetic error and are never forwarded. Note: 65530 (0xFFFA) is listed in
   POSIL_PROTOCOL_v2 §7 next to the PICC emulation commands. The app does not use it.
 * **nfc_mode**: posrelay writes `1` to
@@ -156,7 +157,7 @@ Created at runtime:
 
 ## Hashes (sha256)
 ```
-c877568c3befd29db511812ab1040444d222ac371d1d622967bd9adbe7c8a086  out/posrelay   (aarch64, API 35, PIE, NEEDED liblog libdl libc; pure C, no libc++)
+8cd54bdc85a60ab90da95e4c91ad4baca985772b747cc08665ce6a91e8d1b633  out/posrelay   (aarch64, API 35, PIE, NEEDED liblog libdl libc; pure C, no libc++)
 e6aaea2a3738e376171923f40e9ac454da4827e83baabd5a880e3f923554eb4a  sepolicy/202404.compat.cil
 df6af3b1ef0e5878d1b9f0b7196c158810c3eb2faad0116daf5a0774dc8cb24f  sepolicy/202404.compat.with_untrusted_fallback.cil
 f25748fcd4965e07e64502af9fa5ad4cddfe43248dce7d489dacfe58454c1ec5  etc/posrelay.rc
@@ -173,7 +174,7 @@ c064c07dfee609cdef79319983b59429356eb1e7c5cc76b83b26b36f5105965f  etc/posrelay.a
   * The genfs lookup labels both nfc_mode nodes and leaves their siblings as sysfs.
   * The xc-posild.cil reconciliation shows 0 missing rules.
   * The neverallow diff without `-N` shows 0 new violations, with or without the fallback.
-* `test/run_tests.sh`: 51/51 PASS on the x86_64 host build and on the aarch64 bionic static build
+* `test/run_tests.sh`: 55/55 PASS on a Linux arm64 host build (2026-12-22, with the `*` cases); before them 51/51 on the x86_64 host build and on the aarch64 bionic static build
   under qemu-aarch64. Coverage:
   * init-style socket and fallback bind
   * uid 1000 accepted; uid 65534 (`sudo -u nobody`) rejected, then accepted after packages.list

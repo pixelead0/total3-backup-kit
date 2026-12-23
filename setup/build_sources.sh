@@ -22,7 +22,8 @@ log() { echo "==> sources: $*"; }
 [ -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ] || { echo "NDK missing at $NDK: run setup/fetch.py" >&2; exit 1; }
 [ -f "$ANDROID_JAR" ] || { echo "android.jar missing at $ANDROID_JAR: run setup/fetch.py" >&2; exit 1; }
 
-if [ "$FORCE" = 1 ] || [ ! -f "$REPO/sources/posrelay/out/posrelay" ]; then
+if [ "$FORCE" = 1 ] || [ ! -f "$REPO/sources/posrelay/out/posrelay" ] \
+   || [ "$REPO/sources/posrelay/src/posrelay.c" -nt "$REPO/sources/posrelay/out/posrelay" ]; then
   log "posrelay (NDK r27c)"
   bash "$REPO/sources/posrelay/build.sh" >"$TOTAL3_CACHE/posrelay-build.log" 2>&1 \
     || { tail -20 "$TOTAL3_CACHE/posrelay-build.log"; echo "posrelay build failed" >&2; exit 1; }
