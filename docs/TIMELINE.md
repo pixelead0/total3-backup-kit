@@ -155,6 +155,26 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 | ~21:20 | **CORRECTION (user): the unit on the box from 01:27:39 to 02:22:23 (box clock) was a brand-new one, not unit 2.** Every row above that says unit 2 was running after the failed flash is wrong; the "over 95 %" may also belong to the new unit. Unit 2, plugged in again at 02:22:34 and 02:22:48, gives only `error -71`: no preloader, no BROM, the same pattern as unit 1 on 2026-12-19. **Two units are down, cause unknown.** The waiting script of attempt 9 begins with `da expectunit` for unit 2, so it would have refused to write to the new unit. | user message; box kernel log | – |
 | ~21:30 | **New unit (not identified yet), stock Android, over adb:** 51 %, 7.740 V, charging from USB (500 mA limit), health good, 22.0 °C. **The pack is 2-cell**, so the flasher's 3.8 V minimum can never trip; only the percentage counts. | the user's `dumpsys battery` | – |
 
+## 2026-12-20: the container runs with podman too
+
+- `podman` 5.4.2 (Debian package, rootless) installed on the user's PC; no device involved.
+- First try failed: the repo's mounts looked owned by root and were not writable (rootless podman maps the
+  host uid to root inside). Fixed in `setup/container/run.sh`: `--userns=keep-id` when the engine is podman.
+- With it, on a copy of the repo (separate `.venv`/`build`): `./kit setup` (`flasher check OK`; the one
+  FAIL is the udev rule, expected in a container), `setup/check_flasher.sh`, `provision/flash/tests/run_tests.sh`
+  (20 tests OK, 7 skipped) and `tests/run_tests.sh` (12 tests OK).
+- `./provision.sh build --profile lab` of the unit backed up on 2026-12-19, on a **copy** of the unit folder
+  and of the cache (reflink, so `~/clip_units` and `~/.cache/total3` were not touched): `build OK`, 106 PASS,
+  0 FAIL. `super`, `system`, `init_boot` and the three `vbmeta` images are byte-identical to the earlier build
+  of that unit (only `logo_a.img` is absent: that build had `--logo`, this one none).
+- Two things found on the way, neither podman's fault:
+  1. `~/.cache/total3/setools-venv` is **per OS and Python**, like `.venv/`: the host's (Python 3.13) does not
+     work in the Arch image (3.14) and the SELinux check fails with "seinfo could not read the policy". The
+     container needs its own cache (or at least its own `setools-venv`). Not written in the README before.
+  2. `--carrier` rejects this unit's own `carrier.json`: `build_artifacts.sh` refuses `&` in apn values and
+     the carrier name is `AT&T IoT`. Fixed when this was merged (K42, 2026-12-22).
+- Not run: macOS with `podman machine`; Apple `container`.
+
 ## Next
 
 - Unit `e47c…`: find the cause of the USB drops, then resume the same flash (7/96 done).

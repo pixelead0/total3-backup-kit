@@ -99,7 +99,7 @@ a = d["apn"]
 for k in ("mcc", "mnc", "apn"):
     if not a.get(k): bad("the apn entry has no %s" % k)
 for k, v in a.items():
-    if not re.fullmatch(r"[a-z_]+", k) or not isinstance(v, str) or re.search(r'["<>&\n\r]', v):
+    if not re.fullmatch(r"[a-z_]+", k) or not isinstance(v, str) or re.search(r'["<>\n\r]', v):
         bad("unsupported apn attribute %r" % k)
 ids = [str(x) for x in d.get("drop_carrier_id", [])]; nums = [str(x) for x in d.get("drop_numeric", [])]
 if not all(re.fullmatch(r"\d+", x) for x in ids) or not all(re.fullmatch(r"\d{5,6}", x) for x in nums):
@@ -109,7 +109,7 @@ if sys.argv[2] == "expect":
                       "drop_numeric": sorted(set(nums + [a["mcc"] + a["mnc"]])), "data_roaming": bool(d.get("data_roaming"))}))
     sys.exit(0)
 order = ("carrier_id", "carrier", "mcc", "mnc", "apn", "type", "protocol", "roaming_protocol")   # as kit carrier prints
-out = ["--apn", " ".join('%s="%s"' % (k, a[k]) for k in order if a.get(k))]
+out = ["--apn", " ".join('%s="%s"' % (k, a[k].replace("&", "&amp;")) for k in order if a.get(k))]   # --apn takes XML attribute syntax
 for x in ids: out += ["--apn-drop-carrier-id", x]
 for x in nums: out += ["--apn-drop-numeric", x]
 if d.get("data_roaming"): out += ["--set-prop", "/system/product/etc/build.prop:ro.com.android.dataroaming=true"]

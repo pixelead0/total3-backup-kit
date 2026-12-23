@@ -28,6 +28,11 @@ Things to know:
   no USB in there. `setup/check_flasher.sh` is the check that matters for `build`.
 - `.venv/` and `build/` in the repo are per machine **and per OS**: a checkout that was set up on macOS
   must not be shared with the container. Use a separate copy of the repo for the container.
+- `~/.cache/total3` is shared with the host too, but part of it is **per OS and Python**: `setools-venv/` and
+  `selinux/` (absolute paths inside). A cache first filled by a Debian/Ubuntu host makes the build's SELinux
+  check fail ("seinfo could not read the policy"). Give the container its own cache: `TOTAL3_HOST_HOME` with
+  its own `.cache/total3` (a `cp -a --reflink=auto` of the real one, then delete `setools-venv` and `selinux`
+  and the four SELinux stamps in `stamps/`, and run `./kit setup` in the container).
 - The lab image trusts `~/.android/adbkey.pub` of the home the container sees. To use adb from another
   machine after the flash, put that machine's `adbkey.pub` there before `build`.
 - Building in one place and flashing from another: copy the unit folder there (the backup with its
@@ -35,6 +40,12 @@ Things to know:
   The files record absolute paths, so give the container the same home path as the flashing machine
   (`TOTAL3_IN_HOME`).
 
-Proven 2026-12-20 with Docker 29 on an Ubuntu 26.04 x86_64 host: setup (`flasher check OK`), a `build`
-of a unit with an empty unused slot, and the kit's and the flasher's offline tests. Not tried: podman,
-and Apple `container` on an Apple-silicon Mac (it would run the amd64 image through Rosetta).
+Proven 2026-12-20, on x86_64 hosts: setup (`flasher check OK`), a `build` of a unit, and the kit's and the
+flasher's offline tests, with
+
+- Docker 29 on Ubuntu 26.04 (a unit with an empty unused slot);
+- podman 5.4.2, rootless, on Debian 13 (`TOTAL3_ENGINE=podman`; `run.sh` adds `--userns=keep-id`): the same
+  images as the earlier build of that unit, byte for byte.
+
+Not tried: podman on macOS (`podman machine`), and Apple `container` on an Apple-silicon Mac (it would run
+the amd64 image through Rosetta).
