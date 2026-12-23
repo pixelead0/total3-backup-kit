@@ -117,3 +117,8 @@ needs adapting to `adb root` before use (`CLAUDE.md` §2).
 - Refresh rate and maximum frames per second **[U]**. Each frame is one 130 KB SPI transfer.
 - Whether the panel keeps the last frame after `screen_on=0` then `1` **[U]**.
 - Behaviour across suspend **[U]**.
+
+## Touch (measured 2026-12-23)
+
+The customer-side touch controller is the input device `mtk-tpd-sub` (`/dev/input/event4`, 0666). It **declares** ABS_MT_POSITION_X/Y ranges 0..171 / 0..377 but **reports only 0..39 / 0..87** (about 4.3 times coarser, same aspect). Use 40 x 88 as the real size. Panel coordinates are portrait (172 x 378); the content is drawn landscape rotated -90, so touch y=0 is the LEFT edge in landscape (measured by touching 1..6 in order): landscape x = y/88 * 378 and landscape y = x/40 * 172. An app needs `search` on `/dev/input` and `read` on the node: lab images only (K45, `lab_debug.cil`); on other images the open fails with EACCES.
+

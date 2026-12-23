@@ -90,3 +90,12 @@
 (allow untrusted_app_all posrelay (unix_stream_socket (connectto)))
 (allow untrusted_app_all sublcm_device (chr_file (open read write getattr)))
 (allow untrusted_app_all sysfs_sublcm_ctl (file (open read write getattr)))
+
+;; ---- POS Test may read the front screen's touch panel (K45, 2026-12-23) -------------------
+;; The customer-side touch controller is the input device "mtk-tpd-sub" (/dev/input/event4, 172x378).
+;; DAC already allows it (0666); the app domain lacked search on /dev/input and read on the node. There is
+;; no way to label a single node (event numbers are not stable, no genfscon for devtmpfs), so the rule covers
+;; the input_device type: LAB ONLY, pos_client_app only (the app of this repo), read-only, no ioctl. The
+;; clean profile never contains this file.
+(allow pos_client_app input_device (dir (search getattr)))
+(allow pos_client_app input_device (chr_file (open read getattr)))
