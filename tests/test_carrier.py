@@ -1,6 +1,7 @@
 """Unit tests of kit carrier: the APN decision, and reading the stock APN list out of a backup's super.bin
 (the latter needs mkfs.erofs from erofs-utils; skipped without it)."""
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -105,6 +106,28 @@ class Decide(unittest.TestCase):
                    'type="default,supl,hipri,dun,ia" protocol="IPV4V6" roaming_protocol="IPV4V6"')  # build_artifacts.sh
         self.assertEqual(carrier.factory_args(out), ["--apn", our_apn, "--apn-drop-carrier-id", "1915",
                                                      "--apn-drop-numeric", "334050", "--apn-drop-numeric", "334070"])
+
+    def test_att_carrier_json_is_accepted_by_the_factory(self):
+        """K42: the '&' of 'AT&T IoT' is escaped by build_artifacts.sh, not rejected; '<' still is."""
+        script = os.path.join(HERE, "..", "provision", "factory", "build_artifacts.sh")
+        with open(script) as f:
+            code = f.read().split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]        # the carrier.json reader
+        out, apn = carrier.decide(ctx(numeric="334070"), None, bk())
+        out.update(format="clip-carrier/1", status="decided")
+
+        def read(d):
+            with tempfile.TemporaryDirectory(prefix="kitcar_") as tmp:
+                path = os.path.join(tmp, "carrier.json")
+                with open(path, "w") as f:
+                    json.dump(d, f)
+                return subprocess.run([sys.executable, "-I", "-c", code, path, "args"], capture_output=True, text=True)
+        r = read(out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = r.stdout.splitlines()
+        self.assertEqual([got[0], got[1].replace("&amp;", "&")] + got[2:], carrier.factory_args(out))
+        self.assertIn('carrier="AT&amp;T IoT"', got[1])
+        out["apn"] = dict(out["apn"], carrier="A<B")
+        self.assertIn("unsupported apn attribute", read(out).stderr)
 
     def test_roaming_sim_factory_args(self):
         out, apn = carrier.decide(ctx(carrier_set=["mcc=901", "mnc=28", "apn=iot.example"]), None, bk())

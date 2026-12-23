@@ -166,6 +166,27 @@ Background (details in the `total3` repo, `docs/TIMELINE.md`): June 2026, the fi
 | ~21:20 | **CORRECTION (user): the unit on the box from 01:27:39 to 02:22:23 (box clock) was a brand-new one, not unit 2.** Every row above that says unit 2 was running after the failed flash is wrong; the "over 95 %" may also belong to the new unit. Unit 2, plugged in again at 02:22:34 and 02:22:48, gives only `error -71`: no preloader, no BROM, the same pattern as unit 1 on 2026-12-19. **Two units are down, cause unknown.** The waiting script of attempt 9 begins with `da expectunit` for unit 2, so it would have refused to write to the new unit. | user message; box kernel log | – |
 | ~21:30 | **New unit (not identified yet), stock Android, over adb:** 51 %, 7.740 V, charging from USB (500 mA limit), health good, 22.0 °C. **The pack is 2-cell**, so the flasher's 3.8 V minimum can never trip; only the percentage counts. | the user's `dumpsys battery` | – |
 | ~late | **Lab images open the POS hardware to every installed app, PED commands included (K44, the user's request)**, on top of pull request #1 (`--pos-app`, K43, now for clean images only). `posrelay.c` accepts `*`; `lab_debug.cil`, the lab `posrelay.allow` and `posrelay.rc` (`-P`) use it; `verify_policy.sh` checks six app domains, open on lab, closed on clean. Offline evidence: relay tests 55/55; the GSI + Total 3 vendor policy compiled both ways and queried with `sesearch`; posrelay built with NDK r27c: `8cd54bdc…`, and the unchanged source still gives `c877568c…`. A lab build refuses the old binary (it ignores `*`), and setup rebuilds posrelay when its source is newer. PED ids identified from the decompiled OEM constants (138, 157, 241 erase keys). **Not done: no image built with it, nothing flashed, no PED command ever sent.** | scratch logs | K43, K44 |
+| ~late | **Pull request #3 (podman engine) reviewed and merged**, with fixes on top: its decision renumbered K36 → K41 (number taken), the container README's "Proven" text rewritten, and the bug it reported fixed: `build_artifacts.sh` refused the `&` of the kit's own `AT&T IoT` entry, so no AT&T IoT unit could be built since K37 (K42; new test `test_att_carrier_json_is_accepted_by_the_factory`; the entry was also run through the APN patcher of `build_gsi_system.sh`). podman itself was not run here (`run.sh` checked with stub engines: the option is added for podman only). Offline tests, macOS: kit 14 + 6 + 15 OK, flasher 35 + 25 OK (7 skipped), microG 9 OK. No image built, no device touched. | `tests/RESULTS.txt` of a scratch copy | K41, K42 |
+
+## 2026-12-20: the container runs with podman too
+
+- `podman` 5.4.2 (Debian package, rootless) installed on the user's PC; no device involved.
+- First try failed: the repo's mounts looked owned by root and were not writable (rootless podman maps the
+  host uid to root inside). Fixed in `setup/container/run.sh`: `--userns=keep-id` when the engine is podman.
+- With it, on a copy of the repo (separate `.venv`/`build`): `./kit setup` (`flasher check OK`; the one
+  FAIL is the udev rule, expected in a container), `setup/check_flasher.sh`, `provision/flash/tests/run_tests.sh`
+  (20 tests OK, 7 skipped) and `tests/run_tests.sh` (12 tests OK).
+- `./provision.sh build --profile lab` of the unit backed up on 2026-12-19, on a **copy** of the unit folder
+  and of the cache (reflink, so `~/clip_units` and `~/.cache/total3` were not touched): `build OK`, 106 PASS,
+  0 FAIL. `super`, `system`, `init_boot` and the three `vbmeta` images are byte-identical to the earlier build
+  of that unit (only `logo_a.img` is absent: that build had `--logo`, this one none).
+- Two things found on the way, neither podman's fault:
+  1. `~/.cache/total3/setools-venv` is **per OS and Python**, like `.venv/`: the host's (Python 3.13) does not
+     work in the Arch image (3.14) and the SELinux check fails with "seinfo could not read the policy". The
+     container needs its own cache (or at least its own `setools-venv`). Not written in the README before.
+  2. `--carrier` rejects this unit's own `carrier.json`: `build_artifacts.sh` refuses `&` in apn values and
+     the carrier name is `AT&T IoT`. Fixed when this was merged (K42, 2026-12-22).
+- Not run: macOS with `podman machine`; Apple `container`.
 
 ## Next
 
