@@ -26,6 +26,10 @@ controller must be told, through
 (`persist.sys.tp_nfc_compatible=8` on this board). Writing `1` is part of the verified sequence
 **[V]**; that detection fails without it is inferred, not proven **[U]**.
 
+The node exists only on units with the TD4160 panel. On a unit with the ILI9883C panel (touch driver
+`ILITEK_TDDI`) it is absent: posrelay logs `nfc_mode: open … failed: No such file or directory` and
+carries on, and a contactless read was seen to work there (2026-12-20) **[V]**.
+
 **posrelay does this; your app MUST NOT try** (SELinux lets only posrelay write the node, and reads
 return EIO):
 - it writes `1` before it forwards `PICCARD_OPEN`;

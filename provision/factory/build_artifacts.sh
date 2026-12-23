@@ -16,6 +16,14 @@
 #   --out          output directory; per-unit data, keep it under provision/out/ (never commit)
 #   --lab-adbkey   adb PUBLIC key file(s) to pre-authorise (lab only; default ~/.android/adbkey.pub)
 #   --slot         force the target slot (default: auto-detected, see extract_unit_parts.sh)
+#   --pos-app PKG:CERTFILE  one more app allowed to use the readers through posrelay (repeatable). PKG is
+#                  its package name; CERTFILE holds its signing certificate as hex DER (what
+#                  'apksigner verify --print-certs-pem' prints, converted; docs/POS_APPS.md). The app is NOT
+#                  put in the image (install it with adb): only its identity is. Per app: PKG in
+#                  /system/etc/posrelay.allow, a <signer> with a seinfo of its own (posclient2, ...; apps
+#                  signed with the same key share one) in plat_mac_permissions.xml and a plat_seapp_contexts
+#                  line into pos_client_app.
+#                  Omitted: the image is the same as before this option existed.
 #   --carrier FILE REQUIRED. The unit's carrier.json ('./kit carrier', format clip-carrier/1, status decided):
 #                  its APN entry, the stock entries it replaces and its data-roaming default go into the image
 #                  (docs/CARRIER.md section 5). There is no default carrier (K37): without it the build stops.
@@ -58,7 +66,7 @@ CACHE=${TOTAL3_CACHE:-$HOME/.cache/total3}            # downloads and built tool
 PY="python3 -I $HERE/lib/factory.py"
 BK=""; PROFILE=""; OUT=""; SLOT=auto; GSI_IMG=""; GSI_ZIP=""; KEEP=0
 POSRELAY=${TOTAL3_POSRELAY:-$REPO/sources/posrelay}; APP=${TOTAL3_APP:-$REPO/sources/app/out/app.apk}; IB_ARGS=(); ADBKEYS=(); UIWA=0; UNIT_DIR=""; MICROG=0
-LOGO=""; LOGO_BG=auto; CARRIER=""
+LOGO=""; LOGO_BG=auto; CARRIER=""; POS_APPS=()
 DEFAULT_GSI=${TOTAL3_GSI_IMG:-$CACHE/gsi/system.img}   # the official AOSP 15 GSI, fetched by setup
 KNOWN_GSI_SHA=27321f9655530f014c884a690f49a53e6f3beeda71f4f27cbc141b17a8e86954
 SEPOL=$REPO/sources/sepol
@@ -77,6 +85,7 @@ while [ $# -gt 0 ]; do case "$1" in
   --ui-workarounds) UIWA=1; shift;;
   --microg) MICROG=1; shift;;
   --carrier) CARRIER=${2:?}; shift 2;;
+  --pos-app) POS_APPS+=("${2:?}"); shift 2;;
   --logo) LOGO=${2:?}; shift 2;; --logo-bg) LOGO_BG=${2:?}; shift 2;;
   --keep-work) KEEP=1; shift;; -h|--help) usage 0;; *) echo "unknown argument: $1" >&2; usage 2;; esac; done
 [ -n "$BK" ] && [ -n "$PROFILE" ] && [ -n "$OUT" ] || usage 2
@@ -267,6 +276,60 @@ open(sys.argv[3], 'w', encoding='iso-8859-1').write(new)
 print('plat_mac_permissions.xml: %d -> %d signers (+ posclient)' % (len(root.findall('signer')), len(r2.findall('signer'))))
 PY
 xmllint --noout "$S/plat_mac_permissions.xml" || die "patched plat_mac_permissions.xml is not well-formed"
+# ---- extra POS apps (--pos-app PKG:CERTFILE): allow list, <signer> + seinfo, seapp line. No APK is installed.
+cp "$POSRELAY/etc/posrelay.allow" "$S/posrelay.allow"
+if [ ${#POS_APPS[@]} -gt 0 ]; then
+  python3 -I - "$S/plat_mac_permissions.xml" "$S/seapp_contexts" "$S/posrelay.allow" "$S/pos_apps.tsv" "${POS_APPS[@]}" <<'PY' || die "--pos-app failed"
+import hashlib, re, sys
+import xml.etree.ElementTree as ET
+mac, seapp, allow, report = sys.argv[1:5]
+def bad(why): sys.exit('ERROR: --pos-app: ' + why)
+xml = open(mac, encoding='iso-8859-1').read()
+root = ET.fromstring(xml.encode('iso-8859-1'))
+known = {sg.get('signature', '').lower() for sg in root.findall('signer')}
+seinfos = {x.get('value') for x in root.iter('seinfo')}
+listed = {l.strip() for l in open(allow) if l.strip() and not l.lstrip().startswith('#')}
+rows, signers, lines, pkgs, mine = [], '', '', '', {}
+for n, spec in enumerate(sys.argv[5:], 2):
+    pkg, sep, path = spec.partition(':')
+    if not sep or not path: bad('%r is not PKG:CERTFILE' % spec)
+    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+', pkg): bad('%r is not a package name' % pkg)
+    if pkg in listed: bad('%s is already in posrelay.allow' % pkg)
+    try: cert = ''.join(open(path).read().split()).lower()
+    except OSError as e: bad('cannot read the certificate of %s: %s' % (pkg, e))
+    if not re.fullmatch(r'(?:[0-9a-f]{2})+', cert) or not cert.startswith('30') or len(cert) < 600:
+        bad('%s does not hold a hex DER certificate (expected "30..." hex, got %d characters)' % (path, len(cert)))
+    if cert in known: bad('the certificate of %s is already a signer in the image (the POS Test app or the platform): use another key' % pkg)
+    listed.add(pkg)
+    if cert in mine:                                  # several apps signed with one key share its seinfo
+        seinfo = mine[cert]
+    else:
+        seinfo = 'posclient%d' % n
+        if seinfo in seinfos: bad('seinfo %s already defined' % seinfo)
+        mine[cert] = seinfo; seinfos.add(seinfo)
+        signers += '<signer signature="%s"><seinfo value="%s" /></signer>' % (cert, seinfo)
+    lines += 'user=_app seinfo=%s name=%s domain=pos_client_app type=app_data_file levelFrom=all\n' % (seinfo, pkg)
+    pkgs += pkg + '\n'
+    rows.append((pkg, seinfo, hashlib.sha256(bytes.fromhex(cert)).hexdigest(), path))
+end = xml.rindex('</policy>')
+new = xml[:end] + signers + xml[end:]
+r2 = ET.fromstring(new.encode('iso-8859-1'))
+for pkg, seinfo, sha, path in rows:
+    if len([sg for sg in r2.findall('signer') if [x.get('value') for x in sg.findall('seinfo')] == [seinfo]]) != 1:
+        bad('the signer of %s does not round-trip' % pkg)
+open(mac, 'w', encoding='iso-8859-1').write(new)
+open(seapp, 'a').write('# extra POS apps (build_artifacts.sh --pos-app): one seinfo per signing certificate\n' + lines)
+open(allow, 'a').write('# extra POS apps (build_artifacts.sh --pos-app)\n' + pkgs)
+open(report, 'w').write(''.join('%s\t%s\t%s\t%s\n' % r for r in rows))
+for pkg, seinfo, sha, path in rows:
+    print('pos app %s: seinfo %s, signing cert sha256 %s' % (pkg, seinfo, sha))
+PY
+  while IFS=$'\t' read -r pa_pkg pa_seinfo pa_sha pa_file; do
+    log "NOTE: extra POS app $pa_pkg (seinfo $pa_seinfo, cert sha256 $pa_sha): may use the readers through posrelay"
+    printf 'pos_app_cert_der:%s\t%s\t%s\n' "$pa_pkg" "$pa_sha" "$pa_file" >>"$INPUTS"
+  done <"$S/pos_apps.tsv"
+  xmllint --noout "$S/plat_mac_permissions.xml" || die "plat_mac_permissions.xml is not well-formed after --pos-app"
+fi
 xmllint --noout "$S/default-permissions-com.clip.postest.xml"
 cp "$HERE/config/clip_renderengine.rc" "$S/clip_renderengine.rc"
 cp "$HERE/config/clip_frontdisplay.rc" "$S/clip_frontdisplay.rc"
@@ -296,7 +359,7 @@ BUILD_ARGS=(--src "$GSI" --out "$OUT/system" --name system --no-default
   --extra-file "$S/xc-posild.rc:/system/etc/init/xc-posild.rc:0644:0:0:u:object_r:system_file:s0"
   --extra-file "$POSRELAY/out/posrelay:/system/bin/posrelay:0755:0:2000:u:object_r:posrelay_exec:s0"
   --extra-file "$POSRELAY/etc/posrelay.rc:/system/etc/init/posrelay.rc:0644:0:0:u:object_r:system_file:s0"
-  --extra-file "$POSRELAY/etc/posrelay.allow:/system/etc/posrelay.allow:0644:0:0:u:object_r:system_file:s0"
+  --extra-file "$S/posrelay.allow:/system/etc/posrelay.allow:0644:0:0:u:object_r:system_file:s0"
   --mkdir "/system/app/PosTest:0755:0:0:u:object_r:system_file:s0"
   --extra-file "$APP:/system/app/PosTest/PosTest.apk:0644:0:0:u:object_r:system_file:s0"
   --mkdir "/system/etc/default-permissions:0755:0:0:u:object_r:system_file:s0"
@@ -375,6 +438,18 @@ chk_file() {  # path mode uid gid label
   chk_file /system/bin/posrelay 0755 0 2000 u:object_r:posrelay_exec:s0
   chk_file /system/etc/init/posrelay.rc 0644 0 0 u:object_r:system_file:s0
   chk_file /system/etc/posrelay.allow 0644 0 0 u:object_r:system_file:s0
+  if [ -s "$S/pos_apps.tsv" ]; then   # --pos-app: the three entries of each extra app are in the image
+    debugfs -R 'cat /system/etc/posrelay.allow' "$SYSIMG" 2>/dev/null >"$WORK/img_allow"
+    debugfs -R 'cat /system/etc/selinux/plat_seapp_contexts' "$SYSIMG" 2>/dev/null >"$WORK/img_seapp"
+    debugfs -R 'cat /system/etc/selinux/plat_mac_permissions.xml' "$SYSIMG" 2>/dev/null >"$WORK/img_mac"
+    while IFS=$'\t' read -r pa_pkg pa_seinfo pa_sha pa_file; do
+      grep -qx "$pa_pkg" "$WORK/img_allow" || die "$pa_pkg is not in the image's posrelay.allow"
+      grep -qx "user=_app seinfo=$pa_seinfo name=$pa_pkg domain=pos_client_app type=app_data_file levelFrom=all" "$WORK/img_seapp" \
+        || die "the seapp line of $pa_pkg is not in the image"
+      [ "$(grep -o "<seinfo value=\"$pa_seinfo\" />" "$WORK/img_mac" | wc -l)" = 1 ] || die "seinfo $pa_seinfo is not defined exactly once in the image"
+      echo "  ok extra POS app $pa_pkg: posrelay.allow, seapp ($pa_seinfo -> pos_client_app), signer $(echo "$pa_sha" | cut -c1-16)"
+    done <"$S/pos_apps.tsv"
+  fi
   chk_file /system/app/PosTest/PosTest.apk 0644 0 0 u:object_r:system_file:s0
   chk_file /system/etc/default-permissions/default-permissions-com.clip.postest.xml 0644 0 0 u:object_r:system_file:s0
   chk_file /system/etc/selinux/mapping/202404.compat.cil 0644 0 0 u:object_r:system_file:s0
